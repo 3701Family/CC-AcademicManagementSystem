@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import traceback
 from pathlib import Path
 
 if __package__ in {None, ""}:
@@ -12,8 +13,9 @@ if __package__ in {None, ""}:
 from desktop import APP_TITLE, APP_VERSION
 from desktop.backend_runtime import BackendRuntime
 from desktop.bridge import DesktopBridge
-from desktop.config import ConfigStore, app_data_dir, combined_defaults, resource_path
-from desktop.shell import run_window, setup_logging, show_native_error
+from desktop.config import ConfigStore, combined_defaults, resolve_app_data_dir, resource_path
+from desktop.logging_setup import setup_logging
+from desktop.shell import run_window, show_native_error
 from desktop.static_server import LocalStaticServer
 
 
@@ -33,13 +35,16 @@ def runtime_config(store: ConfigStore, runtime: BackendRuntime) -> dict:
 
 
 def main() -> int:
-    app_data = app_data_dir()
-    log_path = app_data / "logs" / "desktop.log"
-    setup_logging(log_path)
+    app_data: Path | None = None
+    log_path: Path | None = None
     logger = logging.getLogger("desktop.main")
     runtime: BackendRuntime | None = None
     static: LocalStaticServer | None = None
     try:
+        app_data = resolve_app_data_dir()
+        log_path = app_data / "logs" / "desktop.log"
+        setup_logging(log_path)
+        logger.info("application data directory: %s", app_data)
         store = ConfigStore(app_data / "config.json", combined_defaults())
         runtime = BackendRuntime(store, app_data, product_label="combined")
         runtime.start(host="127.0.0.1", port=0)
@@ -57,7 +62,10 @@ def main() -> int:
         return 0
     except Exception as error:
         logger.exception("fatal unified desktop error")
-        show_native_error(f"学业管理系统启动或运行失败：{error}\n\n详细日志：{log_path}")
+        log_hint = f"详细日志：{log_path}" if log_path and log_path.parent.is_dir() else "日志目录尚未初始化；以下为启动异常详情。"
+        show_native_error(
+            f"学业管理系统启动或运行失败：{error}\n\n{log_hint}\n\n{traceback.format_exc(limit=10)}"
+        )
         return 1
     finally:
         if static is not None:

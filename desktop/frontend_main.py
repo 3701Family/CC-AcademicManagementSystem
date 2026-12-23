@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+import traceback
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -13,8 +14,9 @@ if __package__ in {None, ""}:
 
 from desktop import APP_TITLE, APP_VERSION
 from desktop.bridge import FrontendBridge
-from desktop.config import ConfigStore, app_data_dir, frontend_defaults, resource_path
-from desktop.shell import run_window, setup_logging, show_native_error
+from desktop.config import ConfigStore, frontend_defaults, resolve_app_data_dir, resource_path
+from desktop.logging_setup import setup_logging
+from desktop.shell import run_window, show_native_error
 from desktop.static_server import LocalStaticServer
 
 
@@ -37,13 +39,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="学业管理系统独立前端桌面程序")
     parser.add_argument("--api-url", default="", help="后端服务根地址，例如 http://192.168.1.10:8080（会被保存）")
     args = parser.parse_args(argv)
-    app_data = app_data_dir("AcademicFrontend")
-    log_path = app_data / "logs" / "frontend.log"
-    setup_logging(log_path)
+    app_data: Path | None = None
+    log_path: Path | None = None
     logger = logging.getLogger("desktop.frontend")
     store: ConfigStore | None = None
     static: LocalStaticServer | None = None
     try:
+        app_data = resolve_app_data_dir("AcademicFrontend")
+        log_path = app_data / "logs" / "frontend.log"
+        setup_logging(log_path)
+        logger.info("application data directory: %s", app_data)
         store = ConfigStore(app_data / "config.json", frontend_defaults())
         if args.api_url:
             raw = str(args.api_url).strip().rstrip("/")
@@ -65,7 +70,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     except Exception as error:
         logger.exception("fatal frontend-only desktop error")
-        show_native_error(f"学业管理系统（独立前端）启动或运行失败：{error}\n\n详细日志：{log_path}")
+        log_hint = f"详细日志：{log_path}" if log_path and log_path.parent.is_dir() else "日志目录尚未初始化；以下为启动异常详情。"
+        show_native_error(
+            f"学业管理系统（独立前端）启动或运行失败：{error}\n\n{log_hint}\n\n{traceback.format_exc(limit=10)}"
+        )
         return 1
     finally:
         if static is not None:
