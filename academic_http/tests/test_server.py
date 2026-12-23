@@ -45,6 +45,7 @@ class ServerTestCase(unittest.TestCase):
         content_type: str = "application/json",
         port: int | None = None,
         extra_headers: dict[str, str] | None = None,
+        expect_json: bool = True,
     ):
         url = f"http://127.0.0.1:{port or self.port}{path}"
         if raw is not None:
@@ -64,9 +65,13 @@ class ServerTestCase(unittest.TestCase):
         try:
             with self.opener.open(request, timeout=5) as response:
                 body = response.read()
+                if not expect_json:
+                    return response.status, dict(response.headers), body
                 return response.status, dict(response.headers), json.loads(body) if body else None
         except HTTPError as error:
             body = error.read()
+            if not expect_json:
+                return error.code, dict(error.headers), body
             return error.code, dict(error.headers), json.loads(body) if body else None
 
     def test_health_endpoint(self) -> None:
@@ -306,6 +311,127 @@ class ServerTestCase(unittest.TestCase):
             small_server.shutdown()
             small_server.server_close()
             thread.join(timeout=5)
+
+    def test_csv_dataset_list_and_download(self) -> None:
+        status, _, payload = self.request(
+            "GET", "/api/csv/datasets", token="admin-token"
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["data"][0]["name"], "colleges")
+
+        status, headers, body = self.request(
+            "GET",
+            "/api/csv/export/colleges",
+            token="admin-token",
+            expect_json=False,
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("Content-Type"), "text/csv; charset=utf-8")
+        self.assertIn(
+            'attachment; filename="colleges.csv"',
+            headers.get("Content-Disposition", ""),
+        )
+        self.assertTrue(body.startswith(b"\xef\xbb\xbf"))
+        self.assertIn(b"college_id,college_code,college_name", body)
+
+        status, _, body = self.request(
+            "GET",
+            "/api/csv/export/colleges?template=1",
+            token="admin-token",
+            expect_json=False,
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(b"college_code,college_name", body)
+        self.assertNotIn(b"college_id", body)
+
+    def test_csv_import_upload(self) -> None:
+        csv_body = "college_code,college_name\r\nCS,Computer\r\n".encode("utf-8")
+        status, _, payload = self.request(
+            "POST",
+            "/api/csv/import/colleges",
+            raw=csv_body,
+            content_type="text/csv",
+            token="admin-token",
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["data"]["created_rows"], 1)
+
+        status, _, payload = self.request(
+            "POST",
+            "/api/csv/import/colleges?mode=fail_existing",
+            raw=csv_body,
+            content_type="text/csv",
+            token="admin-token",
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["data"]["mode"], "fail_existing")
+
+        status, _, payload = self.request(
+            "POST",
+            "/api/csv/import/colleges",
+            raw=csv_body,
+            content_type="application/json",
+            token="admin-token",
+        )
+        self.assertEqual(status, 415)
+        self.assertEqual(payload["error"]["code"], "UNSUPPORTED_MEDIA_TYPE")
+
+    def test_csv_http_auth_and_methods(self) -> None:
+        status, _, payload = self.request("GET", "/api/csv/datasets")
+        self.assertEqual(status, 401)
+        self.assertEqual(payload["error"]["code"], "UNAUTHENTICATED")
+
+        status, _, payload = self.request("GET", "/api/csv/export/colleges")
+        self.assertEqual(status, 401)
+        self.assertEqual(payload["error"]["code"], "UNAUTHENTICATED")
+
+        status, headers, payload = self.request(
+            "GET", "/api/csv/import/colleges", token="admin-token"
+        )
+        self.assertEqual(status, 405)
+        self.assertEqual(headers.get("Allow"), "POST")
+        self.assertEqual(payload["error"]["code"], "METHOD_NOT_ALLOWED")
+
+        status, headers, _ = self.request(
+            "POST", "/api/csv/datasets", {}, token="admin-token"
+        )
+        self.assertEqual(status, 405)
+        self.assertEqual(headers.get("Allow"), "GET")
+
+        status, headers, _ = self.request(
+            "POST", "/api/csv/export/colleges", {}, token="admin-token"
+        )
+        self.assertEqual(status, 405)
+        self.assertEqual(headers.get("Allow"), "GET")
+
+    def test_csv_generic_json_routes(self) -> None:
+        status, _, payload = self.request(
+            "POST", "/api/admin/list_csv_datasets", {}, token="admin-token"
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["data"][0]["name"], "colleges")
+
+        status, _, payload = self.request(
+            "POST",
+            "/api/admin/export_csv",
+            {"dataset": "colleges"},
+            token="admin-token",
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["data"]["content"].startswith("\ufeff"))
+
+        status, _, payload = self.request(
+            "POST",
+            "/api/admin/import_csv",
+            {
+                "dataset": "colleges",
+                "content": "college_code,college_name\nCS,Computer\n",
+            },
+            token="admin-token",
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["data"]["dataset"], "colleges")
 
 
 if __name__ == "__main__":

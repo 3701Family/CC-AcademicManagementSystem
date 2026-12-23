@@ -6,6 +6,13 @@ from decimal import Decimal
 from academic_backend.infrastructure.db_adapter.client import DbHealth
 from academic_backend.interfaces.dto.academic import EnrollRequest, EnterGradesRequest
 from academic_backend.interfaces.dto.common import OperationResult
+from academic_backend.interfaces.dto.data_transfer import (
+    CsvDatasetDTO,
+    CsvExportDTO,
+    CsvExportRequest,
+    CsvImportRequest,
+    CsvImportResultDTO,
+)
 from academic_backend.interfaces.dto.identity import (
     LoginRequest,
     LoginResult,
@@ -129,6 +136,49 @@ class FakeAdminFacade:
             resource_id=1,
             status="created",
             audit_id=2,
+        )
+
+    def list_csv_datasets(self, token: str) -> list[CsvDatasetDTO]:
+        self._require_admin(token)
+        return [
+            CsvDatasetDTO(
+                name="colleges",
+                title="学院",
+                description="测试学院数据集",
+                export_columns=("college_id", "college_code", "college_name"),
+                import_columns=("college_code", "college_name"),
+                required_columns=("college_code", "college_name"),
+            )
+        ]
+
+    def export_csv(self, token: str, request: CsvExportRequest) -> CsvExportDTO:
+        self._require_admin(token)
+        if request.template:
+            return CsvExportDTO(
+                dataset=request.dataset,
+                file_name=f"{request.dataset}-template.csv",
+                columns=("college_code", "college_name"),
+                row_count=0,
+                content="\ufeffcollege_code,college_name\r\n",
+            )
+        return CsvExportDTO(
+            dataset=request.dataset,
+            file_name=f"{request.dataset}.csv",
+            columns=("college_id", "college_code", "college_name"),
+            row_count=1,
+            content="\ufeffcollege_id,college_code,college_name\r\n1,CS,计算机学院\r\n",
+        )
+
+    def import_csv(self, token: str, request: CsvImportRequest) -> CsvImportResultDTO:
+        self._require_admin(token)
+        return CsvImportResultDTO(
+            dataset=request.dataset,
+            mode=request.mode,
+            total_rows=1,
+            created_rows=1,
+            skipped_rows=0,
+            error_rows=0,
+            errors=(),
         )
 
     def get_person(self, token: str, person_id: int) -> PersonDTO:
