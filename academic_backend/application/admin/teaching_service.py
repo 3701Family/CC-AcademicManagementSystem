@@ -266,7 +266,10 @@ class TeachingAdminService:
             return TeachingQueryService(uow).get_semester(semester_id)
 
     def get_current_semester(self, token: str) -> SemesterDTO | None:
-        self._principal(token, PermissionCode.SEMESTER_MANAGE)
+        # The current semester is shared, read-only context for every signed-in
+        # role (timetable, course selection, counselor reports and top bar).
+        # Mutating it still requires SEMESTER_MANAGE.
+        self._auth.authenticate(token)
         with self._uow.read() as uow:
             return TeachingQueryService(uow).get_current_semester()
 
