@@ -19,6 +19,7 @@ import { createChartCard } from "../../components/chart-card.js";
 import { buildBarOption, buildPieOption } from "../../charts/chart-registry.js";
 import { tableSkeleton } from "../../components/skeleton.js";
 import { toast } from "../../components/toast.js";
+import { saveTextFile } from "../../core/desktop.js";
 
 const TABS = [
   { key: "students", label: "班级学生", icon: "users" },
@@ -141,17 +142,9 @@ function csvCell(value) {
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-function downloadCsv(filename, headers, rows) {
+async function downloadCsv(filename, headers, rows) {
   const lines = [headers.map(csvCell).join(","), ...rows.map((row) => row.map(csvCell).join(","))];
-  const blob = new Blob([`\ufeff${lines.join("\r\n")}\r\n`], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return saveTextFile({ filename, content: `\ufeff${lines.join("\r\n")}\r\n` });
 }
 
 export async function render(ctx) {
@@ -433,12 +426,17 @@ export async function render(ctx) {
         toast.info("暂无可导出内容", "当前班级没有奖学金候选学生。");
         return;
       }
-      downloadCsv(
+      const saved = await downloadCsv(
         `${klass.class_code}-${semester?.semester_code || "current"}-奖学金候选.csv`,
         ["序号", "学号", "姓名", "行政班级", "平均分", "已修课程数", "不及格课程数"],
         rows.map((row, index) => [index + 1, row.student_no, row.full_name, row.class_code || klass.class_code, formatScore(row.average_score, 2), row.total_courses, row.failed_courses]),
       );
-      toast.success("候选名单已导出", `已生成 CSV 文件，共 ${rows.length} 条候选记录。`);
+      if (saved?.cancelled) return;
+      if (!saved?.ok) {
+        toast.error("导出失败", saved?.message || "无法保存候选名单 CSV 文件。");
+        return;
+      }
+      toast.success("候选名单已导出", saved.path ? `已保存到 ${saved.path}，共 ${rows.length} 条候选记录。` : `已生成 CSV 文件，共 ${rows.length} 条候选记录。`);
     } catch (error) {
       toast.error(error);
     }

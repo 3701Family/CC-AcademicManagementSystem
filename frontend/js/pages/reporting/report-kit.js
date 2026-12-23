@@ -12,6 +12,7 @@ import { confirmAction } from "../../components/confirm-dialog.js";
 import { tableSkeleton } from "../../components/skeleton.js";
 import { toast } from "../../components/toast.js";
 import { fetchAllAdmin, filterPayload } from "../admin/admin-kit.js";
+import { revealLocalFile } from "../../core/desktop.js";
 
 export async function getReportContext(ctx) {
   const { app } = ctx;
@@ -364,16 +365,23 @@ export async function renderReportPage(ctx, config) {
       const result = await app.api.call(config.facade, config.exportMethod, payload);
       lastExport = result;
       events.emit(EVENTS.TASK_UPDATED, { source: config.reportType || config.method });
+      const localCombinedFile = app.config.mode !== "frontend" && result.file_path && window.pywebview?.api?.reveal_file;
       exportHost.innerHTML = renderHtml(html`
         <div class="callout success">
           ${icon("check-circle", 16)}
           <div>
             <strong>导出任务 #${result.task_id} 已完成</strong>：生成 ${result.row_count} 行数据，文件路径 <span class="mono">${result.file_path || "—"}</span>。
             <button class="btn btn-link" type="button" data-open-task-center>在任务中心查看</button>
+            ${localCombinedFile ? html`<button class="btn btn-link" type="button" data-reveal-export>打开所在文件夹</button>` : ""}
+            ${app.config.mode === "frontend" ? html`<span class="text-small muted">独立前端模式下文件生成在后端主机。</span>` : ""}
           </div>
         </div>
       `);
       exportHost.querySelector("[data-open-task-center]")?.addEventListener("click", () => app.taskCenter.open());
+      exportHost.querySelector("[data-reveal-export]")?.addEventListener("click", async () => {
+        const response = await revealLocalFile(result.file_path);
+        if (!response?.ok) toast.error("无法打开文件位置", response?.message || "文件可能已被移动。");
+      });
       toast.success("报表已导出", `任务 #${result.task_id} · ${result.row_count} 行${result.file_path ? ` · ${result.file_path}` : ""}`);
     } catch (error) {
       toast.error(error);
