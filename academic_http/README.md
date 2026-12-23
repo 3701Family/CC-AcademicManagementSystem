@@ -7,7 +7,8 @@
 
 ## 启动
 
-先按后端 README 准备好 WKGDB、初始化数据库并配置 `ACADEMIC_*` 环境变量，然后启动：
+首次使用先按后端 README 执行 `python -m academic_backend init-db` 建表；之后配置 `ACADEMIC_*` 环境变量并启动。
+启动网关时，后端会自动拉起内嵌 WKGDB；如果本机已有 WKGDB 在运行则直接连接。
 
 ```powershell
 $env:PYTHONPATH = (Get-Location).Path

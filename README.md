@@ -5,6 +5,7 @@
 ## 文档
 
 - [文档索引](docs/README.md)
+- [内嵌 WKGDB 运行说明](docs/embedded-wkgdb.md)
 - [HTTP API 与传输协议](docs/http-api.md)
 - [Python Facade / HTTP API 参考](docs/api-reference.md)
 - [WKGDB HTTP/JSON 通讯协议 v2](docs/Communication-Protocol-v2.md)
@@ -22,15 +23,20 @@ academic_backend/
   interfaces/      Facade、DTO、统一错误模型
   config/          环境配置、字典、规则阈值
   tests/           领域单测与 WKGDB 集成测试
+academic_wkgdb/    内嵌 WKGDB 进程生命周期管理
+academic_http/     独立 HTTP 网关
+vendor/wkgdb/      内嵌 WKGDB Windows x64 发布包
 ```
 
 数据库访问统一经 `WKGDB /api/v2` HTTP/JSON 协议完成，业务代码不直接访问数据库文件。
+项目内嵌 WKGDB 发布包，后端默认自动拉起本地服务并管理其生命周期。
 
 ## 环境要求
 
 - Python 3.10+
-- 已启动支持 v2 协议的 WKGDB 服务
-- WKGDB 服务账号需要能够创建/读写应用表（通常使用 WKGDB 管理员账号）
+- Windows x64（内嵌 WKGDB 发布包为 Windows x64；也可配置为连接外部/远程 WKGDB）
+- 无需手动启动 WKGDB：后端默认会使用 `vendor/wkgdb/wkgdb-server.exe`
+- WKGDB 服务账号需要能够创建/读写应用表（通常使用 WKGDB 管理员账号）；该账号同时用于内嵌实例首次启动的 bootstrap admin
 
 ## 配置
 
@@ -39,13 +45,16 @@ academic_backend/
 | 变量 | 说明 |
 | --- | --- |
 | `ACADEMIC_DB_URL` | WKGDB 地址，默认 `http://127.0.0.1:12224` |
-| `ACADEMIC_DB_USERNAME` / `ACADEMIC_DB_PASSWORD` | WKGDB 服务账号 |
+| `ACADEMIC_DB_USERNAME` / `ACADEMIC_DB_PASSWORD` | WKGDB 服务账号；内嵌实例首次启动时作为 bootstrap admin |
 | `ACADEMIC_DB_TIMEOUT_SECONDS` | HTTP 超时，默认 10 |
 | `ACADEMIC_DB_MAX_RETRIES` | 健康检查/连接建立的重试次数 |
+| `ACADEMIC_AUTO_START_DATABASE` | 是否自动启动内嵌 WKGDB，默认 `true` |
+| `ACADEMIC_WKGDB_SERVER_PATH` | 内嵌 WKGDB 可执行文件，默认 `vendor/wkgdb/wkgdb-server.exe` |
+| `ACADEMIC_WKGDB_STARTUP_TIMEOUT_SECONDS` | 内嵌 WKGDB 启动等待上限，默认 20 |
 | `ACADEMIC_SESSION_TTL_SECONDS` | 应用登录会话有效期 |
 | `ACADEMIC_PAGE_SIZE` / `ACADEMIC_MAX_PAGE_SIZE` | 默认与最大分页大小 |
 | `ACADEMIC_LOG_LEVEL` | 日志级别 |
-| `ACADEMIC_DATABASE_DATA_DIR` | WKGDB 数据目录（冷备/恢复使用） |
+| `ACADEMIC_DATABASE_DATA_DIR` | WKGDB 数据目录；自动启动时默认 `runtime/wkgdb-data`，冷备/恢复使用 |
 | `ACADEMIC_BACKUP_DIR` | 冷备输出目录 |
 | `ACADEMIC_EXPORT_DIR` | 报表 CSV 导出目录 |
 | `ACADEMIC_BOOTSTRAP_ADMIN` / `ACADEMIC_BOOTSTRAP_ADMIN_PASSWORD` | 首个应用管理员账号（仅初始化时使用） |
@@ -54,7 +63,7 @@ academic_backend/
 
 ## 初始化数据库
 
-先在 WKGDB 侧启动服务并准备服务账号，再执行：
+无需手动启动 WKGDB。设置服务账号后执行，后端会自动拉起内嵌 WKGDB：
 
 ```powershell
 $env:ACADEMIC_DB_USERNAME = "<wkgdb-service-account>"
@@ -67,12 +76,27 @@ python -m academic_backend init-db `
 
 该命令会创建业务表、索引、内置权限/角色和管理员账号。可重复执行，不会覆盖已有业务数据。
 应用管理员与 WKGDB 服务账号是两套账号：前者用于登录本后端的 Facade，后者仅用于后端访问 WKGDB。
+`init-db` 结束时会停止本次由后端启动的内嵌 WKGDB；数据保存在数据目录中。
 
 健康检查：
 
 ```powershell
 python -m academic_backend health
 ```
+
+`health` 在配置了服务账号时会按需启动内嵌 WKGDB，检查完成后停止该次启动的实例。
+
+## 内嵌 WKGDB
+
+- 发布包位于 `vendor/wkgdb/`，包含 `wkgdb-server.exe`、`_internal/` 和协议文档。
+- `ACADEMIC_DB_URL` 指向本机（`127.0.0.1`/`localhost`/`::1`）且无法连接时，`create_backend()` 会启动内嵌实例。
+- 如果本机已有 WKGDB 在运行，后端只连接该实例，不会抢占、重启或关闭它。
+- 由后端启动的实例在 `backend.close()` 时自动停止；未调用 `close()` 时由进程退出清理。
+- 默认数据目录为 `runtime/wkgdb-data`，启动日志为 `runtime/wkgdb-server.log`。
+- 设置 `ACADEMIC_AUTO_START_DATABASE=false` 可关闭自动启动，用于连接外部或远程 WKGDB。
+- 内嵌实例的首次启动会把 `ACADEMIC_DB_USERNAME` / `ACADEMIC_DB_PASSWORD` 作为 WKGDB bootstrap admin 传入。
+
+详细说明见 [docs/embedded-wkgdb.md](docs/embedded-wkgdb.md)。
 
 ## 使用方式
 
@@ -114,6 +138,7 @@ backend.close()
 ## 独立 HTTP 网关
 
 `academic_http` 是独立于后端的传输模块，只调用公开 Facade、DTO 和错误模型，不修改业务代码。
+启动网关时会经由 `create_backend()` 自动启动内嵌 WKGDB；若已有 WKGDB 在运行则直接连接。
 完整协议见 [docs/http-api.md](docs/http-api.md)，全部接口签名见 [docs/api-reference.md](docs/api-reference.md)。
 
 ```powershell
@@ -131,20 +156,26 @@ python -m academic_http --host 127.0.0.1 --port 8080
 
 ## 冷备与恢复
 
-冷备要求 WKGDB 已停止，且后端进程仍持有未过期的管理员登录会话：
+冷备要求 WKGDB 已停止，且后端进程仍持有未过期的管理员登录会话。
+如果 WKGDB 是由本后端启动的内嵌实例，可先停止它，备份或恢复后再启动：
 
 ```python
+backend.embedded_database.stop()
 backend.system.trigger_backup(token, BackupRequest(note="cold backup"))
+backend.embedded_database.ensure_started()
 ```
 
 恢复前同样必须停止 WKGDB，并显式确认：
 
 ```python
+backend.embedded_database.stop()
 backend.system.restore_backup(
     token, RestoreRequest(backup_path="<备份目录>", confirm=True)
 )
+backend.embedded_database.ensure_started()
 ```
 
+如果 WKGDB 是外部实例，`stop()` 不会停止它，需要由运维单独停机。
 备份写入 `ACADEMIC_BACKUP_DIR`，每个备份目录含 `manifest.json` 与 `data/`，恢复前会校验文件哈希。
 恢复会保留原数据目录为 `*.pre-restore-*`，便于回退。没有 WKGDB 停机保障时不会执行冷备或恢复。
 
@@ -161,7 +192,9 @@ python -m unittest discover -s academic_backend/tests -p "test_*.py" -v
 python -m unittest discover -s academic_http/tests -p "test_*.py" -v
 ```
 
-WKGDB 集成测试需要额外设置：
+`academic_backend/tests/integration/test_embedded_database.py` 会在 Windows 上使用 `vendor/wkgdb` 启动临时内嵌 WKGDB，验证自动启动、建表和自动停止，不依赖外部数据库服务。
+
+其余 WKGDB 集成测试需要额外设置：
 
 ```powershell
 $env:ACADEMIC_RUN_INTEGRATION = "1"
