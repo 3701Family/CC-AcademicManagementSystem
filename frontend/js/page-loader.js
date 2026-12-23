@@ -1,0 +1,29 @@
+const loaders = {
+  "auth-login": () => import("./pages/auth/login.js"),
+  "auth-register": () => import("./pages/auth/register.js"),
+  "auth-setup": () => import("./pages/auth/setup.js"),
+  dashboard: () => import("./pages/dashboard/dashboard.js"),
+  "full-forbidden": () => import("./pages/system/full-states.js"),
+  "full-not-found": () => import("./pages/system/full-states.js"),
+  "full-service": () => import("./pages/system/full-states.js"),
+};
+
+const exportByComponent = {
+  "full-forbidden": "renderForbidden",
+  "full-not-found": "renderNotFound",
+  "full-service": "renderServiceUnavailable",
+};
+
+export async function loadPage(route) {
+  const loader = loaders[route.component];
+  if (!loader) {
+    throw new Error(`页面组件尚未实现: ${route.component}`);
+  }
+  const module = await loader();
+  const exportName = exportByComponent[route.component] || "render";
+  const render = module[exportName];
+  if (typeof render !== "function") {
+    throw new Error(`页面组件缺少渲染函数: ${route.component}.${exportName}`);
+  }
+  return render;
+}
