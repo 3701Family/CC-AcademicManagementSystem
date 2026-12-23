@@ -11,6 +11,9 @@ from academic_backend.domain.organization import rules as organization_rules
 from academic_backend.domain.teaching import rules as teaching_rules
 from academic_backend.infrastructure.audit import AuditService
 from academic_backend.infrastructure.query_services.teaching_queries import TeachingQueryService
+from academic_backend.infrastructure.query_services.timetable_queries import (
+    TimetableQueryService,
+)
 from academic_backend.infrastructure.repositories.organization import OrganizationRepository
 from academic_backend.infrastructure.repositories.teaching import TeachingRepository
 from academic_backend.infrastructure.security.rbac import (
@@ -43,6 +46,11 @@ from academic_backend.interfaces.dto.teaching import (
     SetCurrentSemesterRequest,
     UpdateOfferingStatusRequest,
     UpdateSemesterStatusRequest,
+)
+from academic_backend.interfaces.dto.timetable import (
+    ClassroomTimetableRequest,
+    TimetableEntryDTO,
+    TimetableQueryRequest,
 )
 from academic_backend.interfaces.errors import (
     BusinessRuleError,
@@ -639,3 +647,17 @@ class TeachingAdminService:
         self._principal(token, PermissionCode.SCHEDULE_MANAGE)
         with self._uow.read() as uow:
             return TeachingQueryService(uow).list_schedules(offering_id)
+
+    def classroom_timetable(
+        self, token: str, request: ClassroomTimetableRequest
+    ) -> list[TimetableEntryDTO]:
+        self._principal(token, PermissionCode.SCHEDULE_MANAGE)
+        with self._uow.read() as uow:
+            if TeachingRepository(uow).get_classroom(request.classroom_id) is None:
+                raise NotFoundError("教室不存在", {"classroom_id": request.classroom_id})
+            return TimetableQueryService(uow).classroom_timetable(
+                request.classroom_id,
+                TimetableQueryRequest(
+                    semester_id=request.semester_id, weekday=request.weekday
+                ),
+            )

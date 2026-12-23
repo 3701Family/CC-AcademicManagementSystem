@@ -73,6 +73,12 @@ def _student_profile_dto(row: dict[str, Any]) -> StudentProfileDTO:
         ),
         class_code=row.get("class_code"),
         class_name=row.get("class_name"),
+        grade_year=int(row["grade_year"]) if row.get("grade_year") is not None else None,
+        expected_graduation_year=(
+            int(row["expected_graduation_year"])
+            if row.get("expected_graduation_year") is not None
+            else None
+        ),
         status=str(row["status"]),
     )
 

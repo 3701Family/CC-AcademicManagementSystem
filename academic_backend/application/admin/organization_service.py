@@ -11,6 +11,9 @@ from academic_backend.infrastructure.audit import AuditService
 from academic_backend.infrastructure.query_services.organization_queries import (
     OrganizationQueryService,
 )
+from academic_backend.infrastructure.query_services.timetable_queries import (
+    TimetableQueryService,
+)
 from academic_backend.infrastructure.repositories.identity import IdentityRepository
 from academic_backend.infrastructure.repositories.organization import OrganizationRepository
 from academic_backend.infrastructure.security.rbac import (
@@ -46,6 +49,7 @@ from academic_backend.interfaces.dto.organization import (
     TeacherQueryRequest,
     UpdateStudentStatusRequest,
 )
+from academic_backend.interfaces.dto.timetable import StudentAffiliationDTO
 from academic_backend.interfaces.errors import (
     BusinessRuleError,
     ConflictError,
@@ -553,3 +557,8 @@ class OrganizationAdminService:
         self._page(request.page)
         with self._uow.read() as uow:
             return OrganizationQueryService(uow).list_teachers(request)
+
+    def student_affiliation(self, token: str, student_id: int) -> StudentAffiliationDTO:
+        self._principal(token, PermissionCode.STUDENT_MANAGE)
+        with self._uow.read() as uow:
+            return TimetableQueryService(uow).student_affiliation(student_id)

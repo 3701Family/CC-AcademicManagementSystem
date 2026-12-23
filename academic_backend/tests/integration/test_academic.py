@@ -37,12 +37,18 @@ from academic_backend.interfaces.dto.organization import (
 )
 from academic_backend.interfaces.dto.teaching import (
     AddPrerequisiteRequest,
+    CreateClassroomRequest,
     CreateCourseRequest,
     CreateOfferingRequest,
+    CreateScheduleRequest,
     CreateSemesterRequest,
     OfferingQueryRequest,
     UpdateOfferingStatusRequest,
     UpdateSemesterStatusRequest,
+)
+from academic_backend.interfaces.dto.timetable import (
+    ClassroomTimetableRequest,
+    TimetableQueryRequest,
 )
 from academic_backend.interfaces.errors import (
     BusinessRuleError,
@@ -119,6 +125,16 @@ class AcademicIntegrationTestCase(unittest.TestCase):
         cls.backend.admin.update_semester_status(
             cls.admin_token,
             UpdateSemesterStatusRequest(semester_id=cls.semester_id, status="active"),
+        )
+        cls.classroom_id = int(
+            cls.backend.admin.create_classroom(
+                cls.admin_token,
+                CreateClassroomRequest(
+                    building=f"学业楼{cls.suffix}",
+                    room_number="101",
+                    capacity=60,
+                ),
+            ).resource_id
         )
 
         cls.teacher = cls._make_teacher()
@@ -485,6 +501,67 @@ class AcademicIntegrationTestCase(unittest.TestCase):
                 self.student_one["session"].session_token,
                 RosterQueryRequest(offering_id=offering_id, page=PageRequest(1, 10)),
             )
+
+    def test_timetables_and_current_affiliation(self) -> None:
+        course_id = self._course("T")
+        offering_id = self._offering(course_id)
+        schedule = self.backend.admin.create_schedule(
+            self.admin_token,
+            CreateScheduleRequest(
+                offering_id=offering_id,
+                classroom_id=self.classroom_id,
+                weekday=3,
+                start_period=3,
+                end_period=4,
+                start_week=1,
+                end_week=16,
+            ),
+        )
+        schedule_id = int(schedule.resource_id)
+        student_token = self.student_one["session"].session_token
+        self.backend.student.enroll(
+            student_token,
+            EnrollRequest(offering_id, idempotency_key=f"timetable-{self.suffix}"),
+        )
+        student_timetable = self.backend.student.timetable(
+            student_token, TimetableQueryRequest(semester_id=self.semester_id)
+        )
+        self.assertIn(schedule_id, {item.schedule_id for item in student_timetable})
+        teacher_timetable = self.backend.teacher.timetable(
+            self.teacher["session"].session_token,
+            TimetableQueryRequest(semester_id=self.semester_id),
+        )
+        self.assertIn(schedule_id, {item.schedule_id for item in teacher_timetable})
+        classroom_timetable = self.backend.admin.classroom_timetable(
+            self.admin_token,
+            ClassroomTimetableRequest(
+                classroom_id=self.classroom_id, semester_id=self.semester_id
+            ),
+        )
+        self.assertIn(schedule_id, {item.schedule_id for item in classroom_timetable})
+        filtered = self.backend.student.timetable(
+            student_token,
+            TimetableQueryRequest(semester_id=self.semester_id, weekday=3),
+        )
+        self.assertIn(schedule_id, {item.schedule_id for item in filtered})
+        empty = self.backend.student.timetable(
+            student_token,
+            TimetableQueryRequest(semester_id=self.semester_id, weekday=5),
+        )
+        self.assertNotIn(schedule_id, {item.schedule_id for item in empty})
+
+        affiliation = self.backend.student.affiliation(student_token)
+        self.assertEqual(affiliation.class_id, self.class_id)
+        self.assertEqual(affiliation.major_id, self.major_id)
+        self.assertEqual(affiliation.college_id, self.college_id)
+        self.assertEqual(affiliation.grade_year, date.today().year)
+        admin_affiliation = self.backend.admin.get_student_affiliation(
+            self.admin_token, self.student_one["student_id"]
+        )
+        self.assertEqual(admin_affiliation.student_id, self.student_one["student_id"])
+        profile = self.backend.student.profile(student_token)
+        self.assertEqual(profile.grade_year, date.today().year)
+        self.assertIsNotNone(profile.expected_graduation_year)
 
 
 if __name__ == "__main__":

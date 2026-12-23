@@ -15,6 +15,9 @@ from academic_backend.infrastructure.query_services.academic_queries import Acad
 from academic_backend.infrastructure.query_services.organization_queries import (
     OrganizationQueryService,
 )
+from academic_backend.infrastructure.query_services.timetable_queries import (
+    TimetableQueryService,
+)
 from academic_backend.infrastructure.repositories.academic import AcademicRepository
 from academic_backend.infrastructure.repositories.organization import OrganizationRepository
 from academic_backend.infrastructure.repositories.teaching import TeachingRepository
@@ -39,6 +42,11 @@ from academic_backend.interfaces.dto.academic import (
 from academic_backend.interfaces.dto.common import OperationResult, PageRequest, PageResult
 from academic_backend.interfaces.dto.organization import StudentProfileDTO
 from academic_backend.interfaces.dto.teaching import OfferingDTO
+from academic_backend.interfaces.dto.timetable import (
+    StudentAffiliationDTO,
+    TimetableEntryDTO,
+    TimetableQueryRequest,
+)
 from academic_backend.interfaces.errors import (
     BusinessRuleError,
     ConflictError,
@@ -482,3 +490,18 @@ class StudentService:
             status="created",
             audit_id=audit_id,
         )
+
+    # --------------------------------------------------------------- timetable
+    def timetable(
+        self, token: str, request: TimetableQueryRequest
+    ) -> list[TimetableEntryDTO]:
+        principal = self._principal(token, PermissionCode.STUDENT_SELF)
+        with self._uow.read() as uow:
+            student = self._student(uow, principal)
+            return TimetableQueryService(uow).student_timetable(student.student_id, request)
+
+    def affiliation(self, token: str) -> StudentAffiliationDTO:
+        principal = self._principal(token, PermissionCode.STUDENT_SELF)
+        with self._uow.read() as uow:
+            student = self._student(uow, principal)
+            return TimetableQueryService(uow).student_affiliation(student.student_id)

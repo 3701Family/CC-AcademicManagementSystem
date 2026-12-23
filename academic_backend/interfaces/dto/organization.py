@@ -131,6 +131,8 @@ class StudentProfileDTO(Dto):
     class_id: int | None
     class_code: str | None
     class_name: str | None
+    grade_year: int | None
+    expected_graduation_year: int | None
     status: str
 
 

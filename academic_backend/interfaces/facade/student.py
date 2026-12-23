@@ -14,6 +14,11 @@ from academic_backend.interfaces.dto.academic import (
 from academic_backend.interfaces.dto.common import OperationResult, PageResult
 from academic_backend.interfaces.dto.organization import StudentProfileDTO
 from academic_backend.interfaces.dto.teaching import OfferingDTO
+from academic_backend.interfaces.dto.timetable import (
+    StudentAffiliationDTO,
+    TimetableEntryDTO,
+    TimetableQueryRequest,
+)
 
 
 class StudentFacade:
@@ -46,3 +51,11 @@ class StudentFacade:
 
     def evaluate(self, token: str, request: EvaluationRequest) -> OperationResult:
         return self._service.evaluate(token, request)
+
+    def timetable(
+        self, token: str, request: TimetableQueryRequest
+    ) -> list[TimetableEntryDTO]:
+        return self._service.timetable(token, request)
+
+    def affiliation(self, token: str) -> StudentAffiliationDTO:
+        return self._service.affiliation(token)

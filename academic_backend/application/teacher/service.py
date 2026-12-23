@@ -11,6 +11,9 @@ from academic_backend.domain.academic import rules as academic_rules
 from academic_backend.infrastructure.audit import AuditService
 from academic_backend.infrastructure.query_services.academic_queries import AcademicQueryService
 from academic_backend.infrastructure.query_services.teaching_queries import TeachingQueryService
+from academic_backend.infrastructure.query_services.timetable_queries import (
+    TimetableQueryService,
+)
 from academic_backend.infrastructure.repositories.academic import AcademicRepository
 from academic_backend.infrastructure.repositories.organization import OrganizationRepository
 from academic_backend.infrastructure.repositories.teaching import TeachingRepository
@@ -33,6 +36,7 @@ from academic_backend.interfaces.dto.academic import (
 )
 from academic_backend.interfaces.dto.common import OperationResult, PageRequest, PageResult
 from academic_backend.interfaces.dto.teaching import OfferingDTO, OfferingQueryRequest
+from academic_backend.interfaces.dto.timetable import TimetableEntryDTO, TimetableQueryRequest
 from academic_backend.interfaces.errors import (
     BusinessRuleError,
     ConflictError,
@@ -322,3 +326,12 @@ class TeacherService:
             )
             store.save("academic.grade.change.request", key, fingerprint, result)
             return result
+
+    # --------------------------------------------------------------- timetable
+    def timetable(
+        self, token: str, request: TimetableQueryRequest
+    ) -> list[TimetableEntryDTO]:
+        principal = self._principal(token, PermissionCode.TEACHER_SELF)
+        with self._uow.read() as uow:
+            teacher = self._teacher(uow, principal)
+            return TimetableQueryService(uow).teacher_timetable(teacher.teacher_id, request)

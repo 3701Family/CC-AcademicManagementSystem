@@ -26,7 +26,7 @@ from academic_backend.interfaces.dto.common import PageRequest
 _STUDENT_SELECT = """
 SELECT s.*, p.full_name, p.gender, p.birth_date, p.phone, p.email,
        m.major_name, m.college_id, c.college_name,
-       cg.class_code, cg.class_name, cg.grade_year
+       cg.class_code, cg.class_name, cg.grade_year, cg.expected_graduation_year
 FROM student s
 JOIN person p ON p.person_id = s.person_id
 JOIN major m ON m.major_id = s.major_id

@@ -87,6 +87,11 @@ from academic_backend.interfaces.dto.teaching import (
     UpdateOfferingStatusRequest,
     UpdateSemesterStatusRequest,
 )
+from academic_backend.interfaces.dto.timetable import (
+    ClassroomTimetableRequest,
+    StudentAffiliationDTO,
+    TimetableEntryDTO,
+)
 
 
 class AdminFacade:
@@ -213,6 +218,11 @@ class AdminFacade:
 
     def get_student_profile(self, token: str, student_id: int) -> StudentProfileDTO:
         return self._organization.get_student_profile(token, student_id)
+
+    def get_student_affiliation(
+        self, token: str, student_id: int
+    ) -> StudentAffiliationDTO:
+        return self._organization.student_affiliation(token, student_id)
 
     def update_student_status(
         self, token: str, request: UpdateStudentStatusRequest
@@ -352,3 +362,8 @@ class AdminFacade:
         self, token: str, request: GradeChangeQueryRequest
     ) -> PageResult[GradeChangeDTO]:
         return self._academic.list_grade_changes(token, request)
+
+    def classroom_timetable(
+        self, token: str, request: ClassroomTimetableRequest
+    ) -> list[TimetableEntryDTO]:
+        return self._teaching.classroom_timetable(token, request)
