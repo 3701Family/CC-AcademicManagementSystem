@@ -35,7 +35,7 @@ POST /api/{facade}/{method}
 auth | student | teacher | admin | counselor | reporting | system
 ```
 
-另有两个不调用 Facade 的辅助接口：
+另有辅助接口：
 
 | 方法与路径 | 说明 |
 | --- | --- |
@@ -43,6 +43,25 @@ auth | student | teacher | admin | counselor | reporting | system
 | `GET /api/routes` | 返回所有 Facade 方法、是否需要令牌、参数名称和参数类型 |
 
 `GET /api/routes` 适合前端自动生成调用代码或做调试。
+
+### CSV 文件接口
+
+保留通用 JSON 路由的同时，网关还提供直接下载/上传 CSV 文件的接口：
+
+| 方法与路径 | 说明 |
+| --- | --- |
+| `GET /api/csv/datasets` | 返回可用数据集、列和必填列 |
+| `GET /api/csv/export/{dataset}` | 返回 `text/csv` 文件；`?template=1` 只返回表头 |
+| `POST /api/csv/import/{dataset}` | 上传 CSV 文件体；`?mode=skip_existing` 或 `?mode=fail_existing` |
+
+- 这三个接口都需要 `Authorization: Bearer <session_token>`，且需要管理员权限。
+- 上传使用 `Content-Type: text/csv`，编码为 UTF-8；也接受 `application/csv`、`application/vnd.ms-excel` 和 `application/octet-stream`。
+- 导出响应带 `Content-Disposition: attachment` 和 UTF-8 BOM，文件名形如 `students-20261223-120000.csv`。
+- 导入成功返回统一 JSON envelope，逐行错误在 `data.errors` 中。
+- 通用 JSON 路由 `POST /api/admin/export_csv`、`POST /api/admin/import_csv` 同样可用，适合前端在 JSON 中传 CSV 字符串。
+- 默认请求体上限为 1 MB，可通过 `--max-body-bytes` 调整。
+
+完整数据集、列定义与导入语义见 [../docs/csv-import-export.md](../docs/csv-import-export.md)。
 
 ## 认证
 

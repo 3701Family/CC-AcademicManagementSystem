@@ -3,6 +3,7 @@
 本文件由当前代码的公开 Facade 方法签名生成，接口以本文件与各门面代码一致为准。
 
 每个方法对应 HTTP 路由 `POST /api/{facade}/{method}`。完整 HTTP 传输约定、请求体形状、认证和错误码见 [http-api.md](http-api.md)。
+CSV 数据集与列定义见 [csv-import-export.md](csv-import-export.md)。
 
 说明：
 
@@ -74,6 +75,7 @@
 | `POST /api/admin/create_student` | `admin.create_student(token, request: CreateStudentRequest)` | `request: CreateStudentRequest` |
 | `POST /api/admin/create_teacher` | `admin.create_teacher(token, request: CreateTeacherRequest)` | `request: CreateTeacherRequest` |
 | `POST /api/admin/enrollment_report` | `admin.enrollment_report(token, request: SemesterReportRequest)` | `request: SemesterReportRequest` |
+| `POST /api/admin/export_csv` | `admin.export_csv(token, request: CsvExportRequest)` | `request: CsvExportRequest` |
 | `POST /api/admin/export_report` | `admin.export_report(token, request: ReportExportRequest)` | `request: ReportExportRequest` |
 | `POST /api/admin/get_account_access` | `admin.get_account_access(token, account_id: int)` | `account_id: int` |
 | `POST /api/admin/get_class` | `admin.get_class(token, class_id: int)` | `class_id: int` |
@@ -88,6 +90,7 @@
 | `POST /api/admin/get_student_profile` | `admin.get_student_profile(token, student_id: int)` | `student_id: int` |
 | `POST /api/admin/grant_permission` | `admin.grant_permission(token, request: GrantPermissionRequest)` | `request: GrantPermissionRequest` |
 | `POST /api/admin/grant_role` | `admin.grant_role(token, request: GrantRoleRequest)` | `request: GrantRoleRequest` |
+| `POST /api/admin/import_csv` | `admin.import_csv(token, request: CsvImportRequest)` | `request: CsvImportRequest` |
 | `POST /api/admin/list_accounts` | `admin.list_accounts(token, request: AccountQueryRequest)` | `request: AccountQueryRequest` |
 | `POST /api/admin/list_audit` | `admin.list_audit(token, request: AuditQueryRequest)` | `request: AuditQueryRequest` |
 | `POST /api/admin/list_classes` | `admin.list_classes(token, request: ClassQueryRequest)` | `request: ClassQueryRequest` |
@@ -96,6 +99,7 @@
 | `POST /api/admin/list_counselor_assignments` | `admin.list_counselor_assignments(token, class_id: int)` | `class_id: int` |
 | `POST /api/admin/list_counselors` | `admin.list_counselors(token, request: CounselorQueryRequest)` | `request: CounselorQueryRequest` |
 | `POST /api/admin/list_courses` | `admin.list_courses(token, request: CourseQueryRequest)` | `request: CourseQueryRequest` |
+| `POST /api/admin/list_csv_datasets` | `admin.list_csv_datasets(token)` | 无 |
 | `POST /api/admin/list_grade_changes` | `admin.list_grade_changes(token, request: GradeChangeQueryRequest)` | `request: GradeChangeQueryRequest` |
 | `POST /api/admin/list_majors` | `admin.list_majors(token, request: MajorQueryRequest)` | `request: MajorQueryRequest` |
 | `POST /api/admin/list_offering_teachers` | `admin.list_offering_teachers(token, offering_id: int)` | `offering_id: int` |
@@ -178,7 +182,7 @@
 | `auth` | 7 |
 | `student` | 9 |
 | `teacher` | 7 |
-| `admin` | 76 |
+| `admin` | 79 |
 | `counselor` | 6 |
 | `reporting` | 7 |
 | `system` | 13 |
@@ -189,3 +193,6 @@
 | --- | --- |
 | `GET /health` | 后端 WKGDB 健康、恢复状态、限额与 capabilities |
 | `GET /api/routes` | 机器可读的门面、方法、参数元数据 |
+| `GET /api/csv/datasets` | CSV 数据集元数据 |
+| `GET /api/csv/export/{dataset}` | 下载 CSV；`?template=1` 只导出表头 |
+| `POST /api/csv/import/{dataset}` | 上传 CSV 文件；`?mode=skip_existing` 或 `fail_existing` |

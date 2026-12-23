@@ -7,6 +7,7 @@
 - [文档索引](docs/README.md)
 - [内嵌 WKGDB 运行说明](docs/embedded-wkgdb.md)
 - [HTTP API 与传输协议](docs/http-api.md)
+- [CSV 批量导入导出](docs/csv-import-export.md)
 - [Python Facade / HTTP API 参考](docs/api-reference.md)
 - [WKGDB HTTP/JSON 通讯协议 v2](docs/Communication-Protocol-v2.md)
 - [学业管理系统后端架构](docs/学业管理系统后端架构.txt)
@@ -210,7 +211,7 @@ backend.close()
 - `auth`：登录、登出、当前用户、修改口令、注册申请、角色申请
 - `student`：可选课程、已选课程、选退课、成绩、评价、课表、个人信息
 - `teacher`：授课教学班、学生名单、成绩录入/提交、成绩修改申请、课表、成绩统计
-- `admin`：基础数据、学期/开课/排课、人员与权限、申请审核、审计、报表
+- `admin`：基础数据、学期/开课/排课、人员与权限、申请审核、审计、报表、CSV 批量导入导出
 - `counselor`：负责班级、班级学生、班级成绩统计、预警、奖学金候选、班级报表
 - `reporting`：选课报表、课程饱和度、教师上课/授课统计、教室占用、前 N 课程、报表导出
 - `system`：配置、阈值、健康/恢复状态、冷备/校验/恢复、清理、导出任务
@@ -236,6 +237,30 @@ python -m academic_http --host 127.0.0.1 --port 8080
 - 登录后把 `session_token` 放进 `Authorization: Bearer <token>` 请求头。
 - 请求体按目标 DTO 的类型注解自动解码，成功响应为 `{"ok": true, "data": ...}`，错误响应为 `{"ok": false, "error": ...}`。
 - 单 DTO 参数可直接传 DTO 字段，也可显式使用 `{"request": {...}}`。
+
+## CSV 批量导入导出
+
+管理员可通过 Python 门面和 HTTP 接口批量导入/导出 15 个基础数据集：学院、专业、班级、人员、账号、辅导员、教师、学生、课程、先修关系、学期、教室、教学班、教学班教师和排课。详细列定义与导入顺序见 [docs/csv-import-export.md](docs/csv-import-export.md)。
+
+Python 门面：
+
+```python
+from academic_backend.interfaces.dto.data_transfer import CsvExportRequest, CsvImportRequest
+
+backend.admin.list_csv_datasets(token)
+backend.admin.export_csv(token, CsvExportRequest(dataset="students"))
+backend.admin.import_csv(token, CsvImportRequest(dataset="colleges", content=csv_text))
+```
+
+HTTP 文件接口：
+
+```text
+GET  /api/csv/datasets
+GET  /api/csv/export/{dataset}              # ?template=1 只导出表头
+POST /api/csv/import/{dataset}?mode=skip_existing
+```
+
+CSV 上传使用 `Content-Type: text/csv`，导出文件带 UTF-8 BOM。导入逐行处理，行错误不会回滚之前已成功的行；重复数据默认 `skip_existing`，也可用 `fail_existing` 记为错误。账号导出不包含口令。
 
 ## 冷备与恢复
 
@@ -276,6 +301,7 @@ python -m unittest discover -s academic_http/tests -p "test_*.py" -v
 ```
 
 `academic_backend/tests/integration/test_embedded_database.py` 会在 Windows 上使用 `vendor/wkgdb` 启动临时内嵌 WKGDB，验证自动启动、建表和自动停止，不依赖外部数据库服务。
+`academic_backend/tests/integration/test_csv_transfer.py` 需要外部 WKGDB 集成环境，验证 15 个数据集的导入、导出、模板、重复模式和权限。
 
 其余 WKGDB 集成测试需要额外设置：
 
