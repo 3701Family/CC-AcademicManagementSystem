@@ -1,6 +1,6 @@
 # CC-AcademicManagementSystem
 
-学业管理系统。当前仓库实现了 Python 后端；前端另行实现。
+学业管理系统。仓库同时包含原生 HTML/CSS/ES Modules 前端、Python 后端、内嵌 WKGDB，以及基于 pywebview + PyInstaller 的 Windows 桌面发布方案。可以运行前后端合一的桌面程序，也可以分别运行前端桌面壳与独立后端服务。
 
 ## 文档
 
@@ -10,6 +10,89 @@
 - [Python Facade / HTTP API 参考](docs/api-reference.md)
 - [WKGDB HTTP/JSON 通讯协议 v2](docs/Communication-Protocol-v2.md)
 - [学业管理系统后端架构](docs/学业管理系统后端架构.txt)
+
+## 前端
+
+前端位于 `frontend/`，不依赖 npm 构建，直接使用原生 ES Modules、HTML 与 CSS：
+
+- `frontend/index.html`：页面入口；`frontend/js/config.js`：浏览器开发时的运行时配置。
+- `frontend/js/core/`：路由、页面栈、权限守卫、API 客户端、幂等、缓存、事件、格式化、桌面桥接等。
+- `frontend/js/pages/`：登录/注册/首次初始化、工作台、学生、教师、辅导员、管理员、报表中心与系统运维页面。
+- `frontend/js/pages/reporting/`：选课、饱和度、教师授课、教师工作量、教室占用、Top N 课程与导出任务。
+- `frontend/js/pages/system/`：系统状态、配置、阈值、冷备/校验/恢复、数据清理与清理批次。
+- `frontend/js/charts/` 与 `frontend/assets/vendor/echarts/`：本地 ECharts 适配、图表注册与离线资源。
+
+浏览器开发预览（将 `frontend/js/config.js` 中的 `apiBaseUrl` 指向已启动的后端）：
+
+```powershell
+python -m http.server 19090 --bind 127.0.0.1 --directory frontend
+```
+
+浏览器模式使用 Blob 下载 CSV；桌面模式通过 pywebview 原生保存对话框写出客户端生成的 CSV。报表导出由后端生成 CSV 与导出任务记录。当前仅提供 CSV 导出，不提供 CSV 导入（后端未提供导入接口）。 
+
+## 桌面版与独立分发
+
+构建依赖见根目录 `requirements.txt`（Windows x64、Python 3.14 测试通过：pywebview 6.2.1、pythonnet 3.2.1、PyInstaller 6.22.3）。安装依赖后在仓库根目录执行：
+
+```powershell
+python -m scripts.build_desktop
+```
+
+脚本在 `build/` 下生成三个独立的 onedir 发布目录（**分发时必须复制整个目录，exe 与 `_internal` 不能分开**；`build/` 与 `*.spec` 已被 `.gitignore` 忽略）：
+
+| 发布目录 | 入口 | 包含内容 | 用途 |
+| --- | --- | --- | --- |
+| `build/AcademicManagementSystem/` | `AcademicManagementSystem.exe` | pywebview + 前端资源 + HTTP 网关 + 内嵌 WKGDB | 单机一体化，开箱即用 |
+| `build/AcademicFrontend/` | `AcademicFrontend.exe` | pywebview + 前端资源；**不含后端与 WKGDB** | 独立前端，连接远程/独立后端 |
+| `build/AcademicBackend/` | `AcademicBackend.exe` | HTTP 网关 + 后端 + 内嵌 WKGDB（`wkgdb-server.exe` 与 `_internal`） | 独立后端服务，可用独立前端或任意 HTTP 客户端连接 |
+
+采用 onedir 而不是 onefile：启动无需把程序自解压到系统临时目录，避免部分受限环境下 `Could not create temporary directory!` 或 pythonnet 的 .NET 程序集从受限路径加载失败。每个桌面程序同时包含 `_internal/vendor/wkgdb-bundle.zip`（前端独立版除外）；首次启动时把其中完整的 `wkgdb-server.exe` + `_internal` 原样解压到用户数据目录的 `wkgdb-runtime/`，之后由内嵌 WKGDB 生命周期管理器启动、停止和备份。
+
+### 一体化桌面版（推荐给单机用户）
+
+1. 双击 `build/AcademicManagementSystem/AcademicManagementSystem.exe`（需要 Windows 10/11 自带的 Microsoft Edge WebView2 Runtime）。
+2. 首次启动进入初始化页，创建系统管理员账号；初始化完成后登录使用。
+3. 应用自动选择本机回环端口启动 HTTP 网关与内嵌 WKGDB，并加载本地静态前端。
+4. 默认数据位于 `%LOCALAPPDATA%\AcademicManagementSystem\`：`config.json`、`wkgdb-data/`、`backups/`、`exports/`、`logs/desktop.log`。
+
+一体化桌面版使用 pywebview 原生能力：持久化主题/密度、窗口尺寸与位置；首次初始化管理员；客户端 CSV 通过原生保存对话框写出；导出完成后可在资源管理器中定位文件；在“系统运维 → 备份管理”可通过 pywebview 桥停止/启动内嵌 WKGDB，执行冷备、校验与恢复，并在维护模式下继续使用已认证会话。
+
+### 独立前端
+
+1. 先启动独立后端（见下节）或连接已有后端。默认后端地址为 `http://127.0.0.1:8080`。
+2. 双击 `build/AcademicFrontend/AcademicFrontend.exe`。若后端未启动，页面会显示“服务暂不可用”，点击 **设置后端地址** 填入后端根地址（例如 `http://192.168.1.20:8080`），保存后应用自动重新加载。
+3. 也可以用命令行 `AcademicFrontend.exe --api-url http://192.168.1.20:8080`，或首次运行前设置环境变量 `ACADEMIC_API_URL`。已保存的地址位于 `%LOCALAPPDATA%\AcademicFrontend\config.json`，也可在上面的服务页随时修改。
+
+独立前端没有任何后端模块或 WKGDB，仅负责 pywebview 窗口、本地 UI 资源、原生保存与后端地址配置。
+
+### 独立后端
+
+`AcademicBackend.exe` 是带控制台的独立服务程序，内置后端、HTTP 网关与可执行 WKGDB（含完整 `_internal`）：
+
+```powershell
+# 默认监听 127.0.0.1:8080
+.\build\AcademicBackend\AcademicBackend.exe
+
+# 自定义监听地址/端口与首次管理员（可选）
+.\build\AcademicBackend\AcademicBackend.exe --host 0.0.0.0 --port 8080 `
+  --admin-username admin --admin-password "Admin@123456"
+```
+
+- 默认数据位于 `%LOCALAPPDATA%\AcademicBackend\`（配置、WKGDB 数据、导出与备份目录、日志）。
+- 不传管理员参数时，首次启动自动生成 `admin` 的强随机密码，打印到控制台并写入 `%LOCALAPPDATA%\AcademicBackend\ADMIN_FIRST_LOGIN.txt`；登录后请修改密码并删除该文件。
+- 后端启动后显示网关地址、`/health`、`/api/routes`、数据/导出/备份目录；按 Ctrl+C 会先关闭 HTTP 网关、再停止 WKGDB 后退出。
+- 可通过环境变量 `ACADEMIC_BOOTSTRAP_ADMIN` / `ACADEMIC_BOOTSTRAP_ADMIN_PASSWORD` 提供首次管理员，与 README 后文的原生后端环境变量一致。
+- CORS 允许任意回环端口的前端桌面壳连接，因此独立前端默认可以直接连接独立后端。
+
+### 本地源码运行与构建说明
+
+```powershell
+python -m desktop.main          # 源码运行一体化桌面版
+python -m desktop.backend_main --port 8080
+python -m desktop.frontend_main --api-url http://127.0.0.1:8080
+```
+
+设置 `ACADEMIC_APP_DATA_DIR` 可把桌面程序的配置/数据重定向到测试目录。若 Windows 策略或 ACL 阻止 .NET 从发布目录加载 pythonnet / WebView2 程序集，程序会把这两个小型运行时自动复制到 `%LOCALAPPDATA%\AcademicManagementSystem\runtime\` 后加载；也支持 `ACADEMIC_PYTHONNET_RUNTIME_DIR`、`ACADEMIC_WEBVIEW_RUNTIME_DIR` 指定已经就绪的同结构目录（主要用于受限环境或自动化测试）。
 
 ## 后端概览
 
