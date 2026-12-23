@@ -232,7 +232,6 @@ class AcademicApp {
   }
 
   async loadCurrentSemester() {
-    if (!session.hasPermission("teaching.semester.manage")) return null;
     try {
       const semester = await this.api.call("admin", "get_current_semester", {});
       session.setSemester(semester);
