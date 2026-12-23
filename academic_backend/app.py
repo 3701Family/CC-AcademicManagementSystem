@@ -7,6 +7,9 @@ from academic_backend.application.admin.organization_service import Organization
 from academic_backend.application.admin.service import AdminService
 from academic_backend.application.admin.teaching_service import TeachingAdminService
 from academic_backend.application.auth.service import AuthService
+from academic_backend.application.counselor.service import CounselorService
+from academic_backend.application.reporting.service import ReportingService
+from academic_backend.application.reporting.thresholds import RuleThresholdProvider
 from academic_backend.application.student.service import StudentService
 from academic_backend.application.teacher.service import TeacherService
 from academic_backend.bootstrap import DatabaseInitializer
@@ -19,6 +22,8 @@ from academic_backend.infrastructure.security.session import AuthSessionStore
 from academic_backend.infrastructure.unit_of_work import UnitOfWorkFactory
 from academic_backend.interfaces.facade.admin import AdminFacade
 from academic_backend.interfaces.facade.auth import AuthFacade
+from academic_backend.interfaces.facade.counselor import CounselorFacade
+from academic_backend.interfaces.facade.reporting import ReportingFacade
 from academic_backend.interfaces.facade.student import StudentFacade
 from academic_backend.interfaces.facade.teacher import TeacherFacade
 
@@ -39,6 +44,7 @@ class AcademicBackend:
         self._sessions = AuthSessionStore(self.config.session_ttl_seconds)
         self._passwords = PasswordHasher()
         self._audit = AuditService()
+        self._thresholds = RuleThresholdProvider()
 
         self._auth_service = AuthService(
             self._uow, self._sessions, self._passwords, self._audit
@@ -64,7 +70,13 @@ class AcademicBackend:
             self._uow, self._auth_service, self._audit, self.config
         )
         self._teacher_service = TeacherService(
-            self._uow, self._auth_service, self._audit, self.config
+            self._uow, self._auth_service, self._audit, self.config, self._thresholds
+        )
+        self._reporting_service = ReportingService(
+            self._uow, self._auth_service, self.config
+        )
+        self._counselor_service = CounselorService(
+            self._uow, self._auth_service, self.config, self._thresholds
         )
         self.auth = AuthFacade(self._auth_service)
         self.admin = AdminFacade(
@@ -75,6 +87,8 @@ class AcademicBackend:
         )
         self.student = StudentFacade(self._student_service)
         self.teacher = TeacherFacade(self._teacher_service)
+        self.counselor = CounselorFacade(self._counselor_service)
+        self.reporting = ReportingFacade(self._reporting_service)
 
     def initialize_database(
         self,

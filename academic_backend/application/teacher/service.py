@@ -6,10 +6,12 @@ from dataclasses import replace
 from decimal import Decimal, InvalidOperation
 
 from academic_backend.application.auth.service import AuthService
+from academic_backend.application.reporting.thresholds import RuleThresholdProvider
 from academic_backend.config.settings import AppConfig
 from academic_backend.domain.academic import rules as academic_rules
 from academic_backend.infrastructure.audit import AuditService
 from academic_backend.infrastructure.query_services.academic_queries import AcademicQueryService
+from academic_backend.infrastructure.query_services.reporting_queries import ReportingQueryService
 from academic_backend.infrastructure.query_services.teaching_queries import TeachingQueryService
 from academic_backend.infrastructure.query_services.timetable_queries import (
     TimetableQueryService,
@@ -35,6 +37,7 @@ from academic_backend.interfaces.dto.academic import (
     SubmitGradesRequest,
 )
 from academic_backend.interfaces.dto.common import OperationResult, PageRequest, PageResult
+from academic_backend.interfaces.dto.reporting import OfferingGradeStatisticsDTO
 from academic_backend.interfaces.dto.teaching import OfferingDTO, OfferingQueryRequest
 from academic_backend.interfaces.dto.timetable import TimetableEntryDTO, TimetableQueryRequest
 from academic_backend.interfaces.errors import (
@@ -52,11 +55,13 @@ class TeacherService:
         auth_service: AuthService,
         audit_service: AuditService,
         config: AppConfig,
+        threshold_provider: RuleThresholdProvider,
     ) -> None:
         self._uow = uow_factory
         self._auth = auth_service
         self._audit = audit_service
         self._config = config
+        self._thresholds = threshold_provider
 
     def _principal(self, token: str, permission: str) -> AuthPrincipal:
         principal = self._auth.authenticate(token)
@@ -335,3 +340,16 @@ class TeacherService:
         with self._uow.read() as uow:
             teacher = self._teacher(uow, principal)
             return TimetableQueryService(uow).teacher_timetable(teacher.teacher_id, request)
+
+    # --------------------------------------------------------------- statistics
+    def grade_statistics(
+        self, token: str, offering_id: int
+    ) -> OfferingGradeStatisticsDTO:
+        principal = self._principal(token, PermissionCode.TEACHER_SELF)
+        with self._uow.read() as uow:
+            teacher = self._teacher(uow, principal)
+            self._owned_offering(uow, teacher.teacher_id, offering_id)
+            thresholds = self._thresholds.resolve(uow)
+            return ReportingQueryService(uow).offering_grade_statistics(
+                offering_id, thresholds
+            )

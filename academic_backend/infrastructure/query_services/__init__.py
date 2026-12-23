@@ -6,6 +6,9 @@ from academic_backend.infrastructure.query_services.identity_queries import Iden
 from academic_backend.infrastructure.query_services.organization_queries import (
     OrganizationQueryService,
 )
+from academic_backend.infrastructure.query_services.reporting_queries import (
+    ReportingQueryService,
+)
 from academic_backend.infrastructure.query_services.teaching_queries import TeachingQueryService
 from academic_backend.infrastructure.query_services.timetable_queries import (
     TimetableQueryService,
@@ -16,6 +19,7 @@ __all__ = [
     "BaseQueryService",
     "IdentityQueryService",
     "OrganizationQueryService",
+    "ReportingQueryService",
     "TeachingQueryService",
     "TimetableQueryService",
 ]

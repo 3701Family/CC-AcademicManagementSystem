@@ -11,6 +11,7 @@ from academic_backend.interfaces.dto.academic import (
     SubmitGradesRequest,
 )
 from academic_backend.interfaces.dto.common import OperationResult, PageResult
+from academic_backend.interfaces.dto.reporting import OfferingGradeStatisticsDTO
 from academic_backend.interfaces.dto.teaching import OfferingDTO, OfferingQueryRequest
 from academic_backend.interfaces.dto.timetable import TimetableEntryDTO, TimetableQueryRequest
 
@@ -42,3 +43,8 @@ class TeacherFacade:
         self, token: str, request: TimetableQueryRequest
     ) -> list[TimetableEntryDTO]:
         return self._service.timetable(token, request)
+
+    def grade_statistics(
+        self, token: str, offering_id: int
+    ) -> OfferingGradeStatisticsDTO:
+        return self._service.grade_statistics(token, offering_id)
