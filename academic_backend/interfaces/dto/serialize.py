@@ -27,6 +27,7 @@ def to_primitive(value: Any) -> Any:
         return {
             field.name: to_primitive(getattr(value, field.name))
             for field in dataclasses.fields(value)
+            if not field.metadata.get("sensitive")
         }
     if isinstance(value, Mapping):
         return {str(key): to_primitive(item) for key, item in value.items()}
