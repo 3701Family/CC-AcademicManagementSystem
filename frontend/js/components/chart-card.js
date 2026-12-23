@@ -110,6 +110,14 @@ export function createChartCard({
     const canvas = body.querySelector("[data-chart-canvas]");
     try {
       const echarts = await ensureEcharts();
+      // ChartCard is often configured before its root is inserted into the
+      // document. When ECharts is already cached the promise above resolves in
+      // a microtask, so yield to layout first; otherwise deep links such as
+      // "?tab=stats" initialize an ECharts instance on a detached node and the
+      // canvas never appears.
+      if (!canvas.isConnected) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
       if (destroyed || version !== renderVersion || !canvas.isConnected) return;
       const option = buildOption(mode);
       if (!option) {
