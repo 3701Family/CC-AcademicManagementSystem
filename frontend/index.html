@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-density="normal">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="color-scheme" content="light dark" />
+    <title>学业管理系统</title>
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/layout.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/pages.css" />
+    <link rel="stylesheet" href="css/themes.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div class="boot-screen">
+        <div class="boot-card">
+          <div class="boot-mark" aria-hidden="true">
+            <svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m3 9 9-6 9 6-9 6-9-6z" />
+              <path d="M7 12v6c3 2 7 2 10 0v-6M21 9v7" />
+            </svg>
+          </div>
+          <div>正在启动学业管理系统...</div>
+        </div>
+      </div>
+    </div>
+    <div id="overlay-root"></div>
+    <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="false"></div>
+    <script src="js/config.js"></script>
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

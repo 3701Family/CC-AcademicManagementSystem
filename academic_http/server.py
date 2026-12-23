@@ -112,12 +112,61 @@ class AcademicHttpRequestHandler(BaseHTTPRequestHandler):
         self._handle_unsupported("PATCH")
 
     def do_OPTIONS(self) -> None:
-        self._handle_unsupported("OPTIONS")
+        try:
+            self._discard_body()
+            cors = self._cors_headers()
+            requested_method = self.headers.get("Access-Control-Request-Method", "")
+            if cors and requested_method in {"GET", "POST"}:
+                headers = {
+                    **cors,
+                    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+                    "Access-Control-Allow-Headers": (
+                        "Authorization, Content-Type, X-Session-Token"
+                    ),
+                    "Access-Control-Max-Age": "600",
+                    "Content-Length": "0",
+                }
+                self.send_response(204)
+                for name, value in headers.items():
+                    self.send_header(name, value)
+                self.end_headers()
+                return
+            self._handle_unsupported("OPTIONS")
+        except HttpRequestError as error:
+            self._send_http_error(error)
+        except Exception:
+            _LOGGER.exception("unhandled HTTP OPTIONS error")
+            self._send_internal_error()
 
     # ----------------------------------------------------------------- paths
     def _path(self) -> str:
         path = urlsplit(self.path).path.rstrip("/")
         return path or "/"
+
+    def _cors_headers(self) -> dict[str, str]:
+        """Allow the local WebView/dev origin to call the loopback gateway.
+
+        The desktop shell serves local assets from an ephemeral loopback port,
+        so its API requests are cross-origin. Only loopback browser origins
+        receive CORS permission; non-browser clients do not need these headers.
+        """
+        origin = self.headers.get("Origin")
+        if not origin:
+            return {}
+        try:
+            parsed = urlsplit(origin)
+        except ValueError:
+            return {}
+        if parsed.scheme not in {"http", "https"} or parsed.hostname not in {
+            "127.0.0.1",
+            "localhost",
+            "::1",
+        }:
+            return {}
+        return {
+            "Access-Control-Allow-Origin": origin,
+            "Vary": "Origin",
+        }
 
     @staticmethod
     def _api_route(path: str) -> tuple[str, str] | None:
@@ -303,12 +352,13 @@ class AcademicHttpRequestHandler(BaseHTTPRequestHandler):
         headers: Mapping[str, str] | None = None,
     ) -> None:
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        response_headers = {**self._cors_headers(), **(headers or {})}
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         if self.close_connection:
             self.send_header("Connection", "close")
-        for name, value in (headers or {}).items():
+        for name, value in response_headers.items():
             self.send_header(name, value)
         self.end_headers()
         self.wfile.write(data)

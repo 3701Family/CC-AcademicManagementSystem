@@ -1,0 +1,63 @@
+:root {
+  color-scheme: light;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  --font-mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+
+  --primary: #3559d9;
+  --primary-strong: #2847b8;
+  --primary-soft: #edf1ff;
+  --primary-muted: #b7c5fa;
+  --accent: #118679;
+  --accent-soft: #e6f6f2;
+  --bg: #f3f5fa;
+  --bg-deep: #e9edf6;
+  --surface: #ffffff;
+  --surface-2: #f8faff;
+  --surface-3: #eef2f8;
+  --surface-hover: #f4f7fd;
+  --text: #182238;
+  --text-2: #46536b;
+  --muted: #78859c;
+  --border: #e2e8f1;
+  --border-strong: #cbd5e3;
+  --sidebar: #10192f;
+  --sidebar-2: #17233f;
+  --sidebar-text: #d9e2f6;
+  --sidebar-muted: #8797b6;
+  --sidebar-active: #233765;
+  --sidebar-accent: #71e1c9;
+
+  --success: #117a59;
+  --success-bg: #e4f6ee;
+  --warning: #a95b08;
+  --warning-bg: #fff2db;
+  --danger: #bc3440;
+  --danger-bg: #fdecef;
+  --info: #2364bf;
+  --info-bg: #e9f2ff;
+  --purple: #6d4cc9;
+  --purple-bg: #f1edff;
+  --neutral-bg: #eef1f6;
+
+  --radius-xs: 6px;
+  --radius-sm: 9px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-pill: 999px;
+  --shadow-xs: 0 1px 2px rgba(20, 36, 68, 0.04);
+  --shadow-sm: 0 3px 10px rgba(22, 41, 82, 0.05);
+  --shadow-md: 0 12px 32px rgba(21, 38, 76, 0.09);
+  --shadow-lg: 0 24px 64px rgba(14, 28, 59, 0.18);
+  --shadow-sidebar: 8px 0 28px rgba(9, 19, 42, 0.12);
+
+  --sidebar-width: 262px;
+  --topbar-height: 68px;
+  --content-max: 1540px;
+  --control-height: 40px;
+  --page-pad: clamp(18px, 2.6vw, 38px);
+  --motion-fast: 140ms;
+  --motion-base: 220ms;
+  --focus-ring: 0 0 0 3px rgba(53, 89, 217, 0.23);
+}
