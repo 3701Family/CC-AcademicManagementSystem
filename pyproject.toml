@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "academic-backend"
+version = "0.1.0"
+description = "学业管理系统后端（Python 模块化单体，数据库经 WKGDB HTTP/JSON 协议访问）"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.setuptools.packages.find]
+include = ["academic_backend*"]
