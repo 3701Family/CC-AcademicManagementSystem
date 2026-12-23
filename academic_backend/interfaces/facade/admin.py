@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from academic_backend.application.admin.academic_service import AcademicAdminService
+from academic_backend.application.admin.csv_service import CsvTransferService
 from academic_backend.application.admin.organization_service import OrganizationAdminService
 from academic_backend.application.admin.service import AdminService
 from academic_backend.application.admin.teaching_service import TeachingAdminService
@@ -14,6 +15,13 @@ from academic_backend.interfaces.dto.academic import (
     OfferingGradeActionRequest,
 )
 from academic_backend.interfaces.dto.common import OperationResult, PageResult
+from academic_backend.interfaces.dto.data_transfer import (
+    CsvDatasetDTO,
+    CsvExportDTO,
+    CsvExportRequest,
+    CsvImportRequest,
+    CsvImportResultDTO,
+)
 from academic_backend.interfaces.dto.identity import (
     AccountAccessDTO,
     AccountQueryRequest,
@@ -117,12 +125,14 @@ class AdminFacade:
         teaching_service: TeachingAdminService,
         academic_service: AcademicAdminService,
         reporting_service: ReportingService,
+        csv_service: CsvTransferService,
     ) -> None:
         self._service = service
         self._organization = organization_service
         self._teaching = teaching_service
         self._academic = academic_service
         self._reporting = reporting_service
+        self._csv = csv_service
 
     # ---------------------------------------------------------------- persons
     def create_person(self, token: str, request: CreatePersonRequest) -> OperationResult:
@@ -420,3 +430,13 @@ class AdminFacade:
         self, token: str, request: ReportExportRequest
     ) -> ExportResultDTO:
         return self._reporting.export_report(token, request)
+
+    # ------------------------------------------------------------------- csv
+    def list_csv_datasets(self, token: str) -> list[CsvDatasetDTO]:
+        return self._csv.list_datasets(token)
+
+    def export_csv(self, token: str, request: CsvExportRequest) -> CsvExportDTO:
+        return self._csv.export_csv(token, request)
+
+    def import_csv(self, token: str, request: CsvImportRequest) -> CsvImportResultDTO:
+        return self._csv.import_csv(token, request)
