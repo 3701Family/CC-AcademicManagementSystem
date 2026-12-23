@@ -52,6 +52,8 @@ python -m scripts.build_desktop
 
 如果默认的用户数据目录不可写（例如受限的 `Administrator` 配置文件导致 `%LOCALAPPDATA%\AcademicManagementSystem` 无法创建），桌面程序会自动探测并回退到可写位置：exe 同目录的 `data\`、临时目录、公共文档等。实际使用的数据目录会写入运行日志的 `application data directory` 行，错误弹窗也会显示真实日志路径；回退到 exe 同目录的 `data\` 时，请保留该文件夹以保存配置和数据库。
 
+对于 pythonnet 的 .NET Framework 程序集加载，桌面程序首次运行还会用探针进程确认实际可加载的位置；如果 exe 同目录的回退目录被系统策略拒绝，会自动尝试 `%PUBLIC%\Documents\AcademicManagementSystem`、`%TEMP%`、`%PROGRAMDATA%` 等位置。探测成功的运行时会缓存，后续启动直接使用。遇到启动失败时，`logs\desktop.log` 或错误弹窗会显示已尝试的位置。
+
 ### 一体化桌面版（推荐给单机用户）
 
 1. 双击 `build/AcademicManagementSystem/AcademicManagementSystem.exe`（需要 Windows 10/11 自带的 Microsoft Edge WebView2 Runtime）。
