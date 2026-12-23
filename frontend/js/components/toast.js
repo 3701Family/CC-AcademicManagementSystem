@@ -59,7 +59,10 @@ export const toast = {
   error(title, message = "", options = {}) {
     if (title instanceof Error) {
       const mapped = mapError(title);
-      return showToast({ type: "error", title: mapped.title, message: mapped.message, duration: 6500 });
+      const detail = mapped.detail && typeof mapped.detail === "object" && Object.keys(mapped.detail).length
+        ? ` 详情：${JSON.stringify(mapped.detail).slice(0, 260)}`
+        : "";
+      return showToast({ type: "error", title: mapped.title, message: `${mapped.message}${detail}`, duration: 6500 });
     }
     return showToast({ type: "error", title, message, duration: 6000, ...options });
   },

@@ -1,13 +1,13 @@
-import { html, renderHtml } from "../core/dom.js";
+import { html, raw, renderHtml } from "../core/dom.js";
 import { emptyState } from "./empty-state.js";
 
 function cellContent(column, row, index) {
   if (typeof column.render === "function") {
     const value = column.render(row, index);
-    return value === null || value === undefined || value === "" ? "—" : renderHtml(value);
+    return raw(value === null || value === undefined || value === "" ? "—" : renderHtml(value));
   }
   const value = row?.[column.key];
-  return value === null || value === undefined || value === "" ? "—" : renderHtml(value);
+  return raw(value === null || value === undefined || value === "" ? "—" : renderHtml(value));
 }
 
 export function renderDataTable({
@@ -26,7 +26,7 @@ export function renderDataTable({
   const colSpan = Math.max(columns.length, 1);
   let bodyHtml;
   if (loading) {
-    bodyHtml = Array.from({ length: 5 })
+    bodyHtml = raw(Array.from({ length: 5 })
       .map(
         () => html`
           <tr aria-hidden="true">
@@ -34,11 +34,11 @@ export function renderDataTable({
           </tr>
         `,
       )
-      .join("");
+      .join(""));
   } else if (!rows.length) {
     bodyHtml = html`<tr><td colspan="${colSpan}" class="table-empty">${emptyState({ title: emptyTitle, description: emptyDescription, compact: true })}</td></tr>`;
   } else {
-    bodyHtml = rows
+    bodyHtml = raw(rows
       .map((row, index) => {
         const key = typeof rowKey === "function" ? rowKey(row, index) : rowKey ? row?.[rowKey] ?? index : index;
         const extraClass = typeof rowClass === "function" ? rowClass(row, index) ?? "" : "";
@@ -55,7 +55,7 @@ export function renderDataTable({
           </tr>
         `;
       })
-      .join("");
+      .join(""));
   }
   wrap.innerHTML = renderHtml(html`
     <table class="data-table ${tableClass}">
