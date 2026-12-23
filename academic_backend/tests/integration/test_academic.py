@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import secrets
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -258,6 +259,29 @@ class AcademicIntegrationTestCase(unittest.TestCase):
             StudentCourseQueryRequest(page=PageRequest(1, 200), semester_id=self.semester_id),
         )
         return {item.offering_id for item in page.items}
+
+    def test_concurrent_enrollment_does_not_exceed_capacity(self) -> None:
+        course_id = self._course("W")
+        offering_id = self._offering(course_id, capacity=1)
+
+        def attempt(student):
+            try:
+                result = self.backend.student.enroll(
+                    student["session"].session_token,
+                    EnrollRequest(
+                        offering_id,
+                        idempotency_key=f"concurrent-{self.suffix}-{student['student_id']}",
+                    ),
+                )
+                return ("enrolled", result)
+            except BusinessRuleError as error:
+                return ("rejected", str(error))
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            outcomes = list(executor.map(attempt, (self.student_one, self.student_two)))
+        statuses = sorted(status for status, _ in outcomes)
+        self.assertEqual(statuses, ["enrolled", "rejected"])
+        self.assertEqual(self._offering_row(offering_id).enrolled_count, 1)
 
     def test_available_enroll_drop_and_idempotency(self) -> None:
         course_id = self._course("X")
