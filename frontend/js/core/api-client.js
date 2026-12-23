@@ -46,7 +46,7 @@ export class ApiClient {
         cache: "no-store",
         signal: controller.signal,
       });
-      return await this.#parseResponse(response, `GET ${path}`, { triggerCallbacks: false });
+      return await this.#parseResponse(response, `GET ${path}`);
     } catch (error) {
       if (error instanceof ApiError) throw error;
       if (error?.name === "AbortError") {
@@ -119,9 +119,7 @@ export class ApiClient {
         body: JSON.stringify(body),
         signal: controller.signal,
       });
-      const data = await this.#parseResponse(response, operation, {
-        triggerCallbacks: !publicMethod && !signal?.aborted,
-      });
+      const data = await this.#parseResponse(response, operation);
       if (!this.#isReadOperation(method)) {
         this.cache.clear();
         events.emit(EVENTS.DATA_INVALIDATED, { facade, method });
@@ -161,7 +159,7 @@ export class ApiClient {
     );
   }
 
-  async #parseResponse(response, operation, { triggerCallbacks }) {
+  async #parseResponse(response, operation) {
     let payload = null;
     const contentType = response.headers.get("content-type") || "";
     if (contentType.toLowerCase().includes("json")) {
@@ -184,9 +182,6 @@ export class ApiClient {
       kind,
       operation,
     });
-    if (response.status === 503 && triggerCallbacks) {
-      this.onHealthUnavailable?.(error);
-    }
     throw error;
   }
 
