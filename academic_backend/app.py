@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from academic_backend.application.admin.academic_service import AcademicAdminService
 from academic_backend.application.admin.organization_service import OrganizationAdminService
 from academic_backend.application.admin.service import AdminService
 from academic_backend.application.admin.teaching_service import TeachingAdminService
 from academic_backend.application.auth.service import AuthService
+from academic_backend.application.student.service import StudentService
+from academic_backend.application.teacher.service import TeacherService
 from academic_backend.bootstrap import DatabaseInitializer
 from academic_backend.config.logging import configure_logging
 from academic_backend.config.settings import AppConfig
@@ -16,6 +19,8 @@ from academic_backend.infrastructure.security.session import AuthSessionStore
 from academic_backend.infrastructure.unit_of_work import UnitOfWorkFactory
 from academic_backend.interfaces.facade.admin import AdminFacade
 from academic_backend.interfaces.facade.auth import AuthFacade
+from academic_backend.interfaces.facade.student import StudentFacade
+from academic_backend.interfaces.facade.teacher import TeacherFacade
 
 
 class AcademicBackend:
@@ -52,10 +57,24 @@ class AcademicBackend:
         self._teaching_service = TeachingAdminService(
             self._uow, self._auth_service, self._audit, self.config
         )
+        self._academic_admin_service = AcademicAdminService(
+            self._uow, self._auth_service, self._audit, self.config
+        )
+        self._student_service = StudentService(
+            self._uow, self._auth_service, self._audit, self.config
+        )
+        self._teacher_service = TeacherService(
+            self._uow, self._auth_service, self._audit, self.config
+        )
         self.auth = AuthFacade(self._auth_service)
         self.admin = AdminFacade(
-            self._admin_service, self._organization_service, self._teaching_service
+            self._admin_service,
+            self._organization_service,
+            self._teaching_service,
+            self._academic_admin_service,
         )
+        self.student = StudentFacade(self._student_service)
+        self.teacher = TeacherFacade(self._teacher_service)
 
     def initialize_database(
         self,

@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+from academic_backend.application.admin.academic_service import AcademicAdminService
 from academic_backend.application.admin.organization_service import OrganizationAdminService
 from academic_backend.application.admin.service import AdminService
 from academic_backend.application.admin.teaching_service import TeachingAdminService
+from academic_backend.interfaces.dto.academic import (
+    GradeChangeDTO,
+    GradeChangeQueryRequest,
+    GradeChangeReviewRequest,
+    OfferingGradeActionRequest,
+)
 from academic_backend.interfaces.dto.common import OperationResult, PageResult
 from academic_backend.interfaces.dto.identity import (
     AccountAccessDTO,
@@ -88,10 +95,12 @@ class AdminFacade:
         service: AdminService,
         organization_service: OrganizationAdminService,
         teaching_service: TeachingAdminService,
+        academic_service: AcademicAdminService,
     ) -> None:
         self._service = service
         self._organization = organization_service
         self._teaching = teaching_service
+        self._academic = academic_service
 
     # ---------------------------------------------------------------- persons
     def create_person(self, token: str, request: CreatePersonRequest) -> OperationResult:
@@ -322,3 +331,24 @@ class AdminFacade:
 
     def list_schedules(self, token: str, offering_id: int) -> list[ScheduleDTO]:
         return self._teaching.list_schedules(token, offering_id)
+
+    # --------------------------------------------------------------- academic
+    def lock_grades(
+        self, token: str, request: OfferingGradeActionRequest
+    ) -> OperationResult:
+        return self._academic.lock_grades(token, request)
+
+    def publish_grades(
+        self, token: str, request: OfferingGradeActionRequest
+    ) -> OperationResult:
+        return self._academic.publish_grades(token, request)
+
+    def review_grade_change(
+        self, token: str, request: GradeChangeReviewRequest
+    ) -> OperationResult:
+        return self._academic.review_grade_change(token, request)
+
+    def list_grade_changes(
+        self, token: str, request: GradeChangeQueryRequest
+    ) -> PageResult[GradeChangeDTO]:
+        return self._academic.list_grade_changes(token, request)

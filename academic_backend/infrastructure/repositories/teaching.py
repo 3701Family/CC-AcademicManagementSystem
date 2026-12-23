@@ -398,6 +398,13 @@ class TeachingRepository(BaseRepository):
         )
         return rows, total
 
+    def list_open_offering_rows(self, semester_id: int) -> list[dict[str, Any]]:
+        return self._query(
+            f"{_OFFERING_SELECT} WHERE o.semester_id = $1 AND o.status = 'open' "
+            "ORDER BY o.offering_id",
+            (semester_id,),
+        )
+
     def update_offering_status(self, offering_id: int, status: str) -> None:
         self._execute(
             "UPDATE course_offering SET status = $1, updated_at = CURRENT_TIMESTAMP "
