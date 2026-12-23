@@ -230,3 +230,22 @@ class ScholarshipCandidateRequest(Dto):
 class ClassReportRequest(Dto):
     class_id: int
     semester_id: int
+
+
+@dataclass(frozen=True)
+class ReportExportRequest(Dto):
+    report_type: str
+    semester_id: int
+    college_id: int | None = None
+    teacher_id: int | None = None
+    building: str | None = None
+    limit: int = 10
+
+
+@dataclass(frozen=True)
+class ExportResultDTO(Dto):
+    task_id: int
+    report_type: str
+    file_path: str
+    row_count: int
+    status: str

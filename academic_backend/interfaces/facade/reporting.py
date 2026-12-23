@@ -8,6 +8,8 @@ from academic_backend.interfaces.dto.reporting import (
     CourseEnrollmentSummaryDTO,
     CourseSaturationDTO,
     EnrollmentReportRowDTO,
+    ExportResultDTO,
+    ReportExportRequest,
     RoomUtilizationDTO,
     RoomUtilizationReportRequest,
     SemesterReportRequest,
@@ -51,3 +53,8 @@ class ReportingFacade:
         self, token: str, request: TopCoursesRequest
     ) -> list[CourseEnrollmentSummaryDTO]:
         return self._service.top_courses(token, request)
+
+    def export_report(
+        self, token: str, request: ReportExportRequest
+    ) -> ExportResultDTO:
+        return self._service.export_report(token, request)

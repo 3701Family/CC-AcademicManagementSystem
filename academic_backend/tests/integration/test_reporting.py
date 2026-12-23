@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import os
 import secrets
+import tempfile
 import unittest
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 from academic_backend.app import create_backend
 from academic_backend.config.settings import AppConfig
@@ -35,12 +38,14 @@ from academic_backend.interfaces.dto.reporting import (
     ClassReportRequest,
     ClassStatisticsRequest,
     ClassWarningRequest,
+    ReportExportRequest,
     RoomUtilizationReportRequest,
     ScholarshipCandidateRequest,
     SemesterReportRequest,
     TeacherReportRequest,
     TopCoursesRequest,
 )
+from academic_backend.interfaces.dto.system import ExportTaskQueryRequest
 from academic_backend.interfaces.dto.teaching import (
     AssignOfferingTeacherRequest,
     CreateClassroomRequest,
@@ -402,6 +407,10 @@ class ReportingIntegrationTestCase(unittest.TestCase):
             self.admin_token, request
         )
         self.assertEqual(enrollment.total, 2)
+        admin_enrollment = self.backend.admin.enrollment_report(
+            self.admin_token, request
+        )
+        self.assertEqual(admin_enrollment.total, enrollment.total)
         row = next(item for item in enrollment.items if item.offering_id == self.offering_a)
         self.assertEqual(row.enrolled_count, 2)
         self.assertEqual(row.dropped_count, 0)
@@ -517,6 +526,36 @@ class ReportingIntegrationTestCase(unittest.TestCase):
             self.backend.reporting.enrollment_report(self.teacher_token, request)
         with self.assertRaises(PermissionDeniedError):
             self.backend.reporting.enrollment_report(self.counselor_token, request)
+
+    def test_report_export_creates_csv_and_task(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            config = replace(
+                self.backend.config, export_dir=Path(temp)
+            )
+            backend = create_backend(config)
+            try:
+                session = backend.auth.login(
+                    LoginRequest(username="it_admin", password="ItAdmin123!")
+                )
+                result = backend.reporting.export_report(
+                    session.session_token,
+                    ReportExportRequest(
+                        report_type="enrollment", semester_id=self.semester_id
+                    ),
+                )
+                self.assertEqual(result.status, "completed")
+                self.assertEqual(result.row_count, 2)
+                csv_path = Path(result.file_path)
+                self.assertTrue(csv_path.is_file())
+                content = csv_path.read_text(encoding="utf-8-sig")
+                self.assertIn("offering_id", content.splitlines()[0])
+                tasks = backend.system.list_export_tasks(
+                    session.session_token,
+                    ExportTaskQueryRequest(page=PageRequest(1, 20)),
+                )
+                self.assertTrue(any(item.task_id == result.task_id for item in tasks.items))
+            finally:
+                backend.close()
 
 
 if __name__ == "__main__":

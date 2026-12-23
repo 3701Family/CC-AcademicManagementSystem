@@ -6,6 +6,7 @@ from academic_backend.application.admin.academic_service import AcademicAdminSer
 from academic_backend.application.admin.organization_service import OrganizationAdminService
 from academic_backend.application.admin.service import AdminService
 from academic_backend.application.admin.teaching_service import TeachingAdminService
+from academic_backend.application.reporting.service import ReportingService
 from academic_backend.interfaces.dto.academic import (
     GradeChangeDTO,
     GradeChangeQueryRequest,
@@ -87,6 +88,20 @@ from academic_backend.interfaces.dto.teaching import (
     UpdateOfferingStatusRequest,
     UpdateSemesterStatusRequest,
 )
+from academic_backend.interfaces.dto.reporting import (
+    CourseEnrollmentSummaryDTO,
+    CourseSaturationDTO,
+    EnrollmentReportRowDTO,
+    ExportResultDTO,
+    ReportExportRequest,
+    RoomUtilizationDTO,
+    RoomUtilizationReportRequest,
+    SemesterReportRequest,
+    TeacherOfferingReportDTO,
+    TeacherReportRequest,
+    TeacherWorkloadDTO,
+    TopCoursesRequest,
+)
 from academic_backend.interfaces.dto.timetable import (
     ClassroomTimetableRequest,
     StudentAffiliationDTO,
@@ -101,11 +116,13 @@ class AdminFacade:
         organization_service: OrganizationAdminService,
         teaching_service: TeachingAdminService,
         academic_service: AcademicAdminService,
+        reporting_service: ReportingService,
     ) -> None:
         self._service = service
         self._organization = organization_service
         self._teaching = teaching_service
         self._academic = academic_service
+        self._reporting = reporting_service
 
     # ---------------------------------------------------------------- persons
     def create_person(self, token: str, request: CreatePersonRequest) -> OperationResult:
@@ -367,3 +384,39 @@ class AdminFacade:
         self, token: str, request: ClassroomTimetableRequest
     ) -> list[TimetableEntryDTO]:
         return self._teaching.classroom_timetable(token, request)
+
+    # --------------------------------------------------------------- reports
+    def enrollment_report(
+        self, token: str, request: SemesterReportRequest
+    ) -> PageResult[EnrollmentReportRowDTO]:
+        return self._reporting.enrollment_report(token, request)
+
+    def course_saturation(
+        self, token: str, request: SemesterReportRequest
+    ) -> PageResult[CourseSaturationDTO]:
+        return self._reporting.course_saturation(token, request)
+
+    def teacher_teaching_report(
+        self, token: str, request: TeacherReportRequest
+    ) -> PageResult[TeacherOfferingReportDTO]:
+        return self._reporting.teacher_teaching_report(token, request)
+
+    def teacher_workload(
+        self, token: str, request: TeacherReportRequest
+    ) -> PageResult[TeacherWorkloadDTO]:
+        return self._reporting.teacher_workload(token, request)
+
+    def room_utilization(
+        self, token: str, request: RoomUtilizationReportRequest
+    ) -> PageResult[RoomUtilizationDTO]:
+        return self._reporting.room_utilization(token, request)
+
+    def top_courses(
+        self, token: str, request: TopCoursesRequest
+    ) -> list[CourseEnrollmentSummaryDTO]:
+        return self._reporting.top_courses(token, request)
+
+    def export_report(
+        self, token: str, request: ReportExportRequest
+    ) -> ExportResultDTO:
+        return self._reporting.export_report(token, request)

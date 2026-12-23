@@ -77,7 +77,7 @@ class AcademicBackend:
             self._uow, self._auth_service, self._audit, self.config, self._thresholds
         )
         self._reporting_service = ReportingService(
-            self._uow, self._auth_service, self.config
+            self._uow, self._auth_service, self.config, self._audit
         )
         self._counselor_service = CounselorService(
             self._uow, self._auth_service, self.config, self._thresholds
@@ -103,6 +103,7 @@ class AcademicBackend:
             self._organization_service,
             self._teaching_service,
             self._academic_admin_service,
+            self._reporting_service,
         )
         self.student = StudentFacade(self._student_service)
         self.teacher = TeacherFacade(self._teacher_service)
