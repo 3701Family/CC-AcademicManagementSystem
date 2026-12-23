@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from desktop import APP_TITLE
-from desktop.clr_runtime import prepare_pythonnet_runtime, prepare_webview_runtime
+from desktop.clr_runtime import prepare_pythonnet_runtime, prepare_webview_runtime, select_desktop_runtime
 from desktop.config import ConfigStore
 from desktop.logging_setup import setup_logging
 
@@ -38,6 +38,7 @@ def run_window(
     app_data: Path,
 ) -> None:
     """Create the pywebview window, persist geometry, and run the GUI loop."""
+    select_desktop_runtime(app_data)
     prepare_pythonnet_runtime(app_data)
     prepare_webview_runtime(app_data)
     import webview

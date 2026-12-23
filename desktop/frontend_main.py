@@ -14,6 +14,7 @@ if __package__ in {None, ""}:
 
 from desktop import APP_TITLE, APP_VERSION
 from desktop.bridge import FrontendBridge
+from desktop.clr_runtime import is_pythonnet_probe, run_pythonnet_probe
 from desktop.config import ConfigStore, frontend_defaults, resolve_app_data_dir, resource_path
 from desktop.logging_setup import setup_logging
 from desktop.shell import run_window, show_native_error
@@ -81,4 +82,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    if is_pythonnet_probe():
+        raise SystemExit(run_pythonnet_probe())
     raise SystemExit(main())
