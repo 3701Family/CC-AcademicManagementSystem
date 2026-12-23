@@ -5,5 +5,11 @@ from academic_backend.infrastructure.query_services.identity_queries import Iden
 from academic_backend.infrastructure.query_services.organization_queries import (
     OrganizationQueryService,
 )
+from academic_backend.infrastructure.query_services.teaching_queries import TeachingQueryService
 
-__all__ = ["BaseQueryService", "IdentityQueryService", "OrganizationQueryService"]
+__all__ = [
+    "BaseQueryService",
+    "IdentityQueryService",
+    "OrganizationQueryService",
+    "TeachingQueryService",
+]

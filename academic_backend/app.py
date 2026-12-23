@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from academic_backend.application.admin.organization_service import OrganizationAdminService
 from academic_backend.application.admin.service import AdminService
+from academic_backend.application.admin.teaching_service import TeachingAdminService
 from academic_backend.application.auth.service import AuthService
 from academic_backend.bootstrap import DatabaseInitializer
 from academic_backend.config.logging import configure_logging
@@ -48,8 +49,13 @@ class AcademicBackend:
         self._organization_service = OrganizationAdminService(
             self._uow, self._auth_service, self._audit, self.config
         )
+        self._teaching_service = TeachingAdminService(
+            self._uow, self._auth_service, self._audit, self.config
+        )
         self.auth = AuthFacade(self._auth_service)
-        self.admin = AdminFacade(self._admin_service, self._organization_service)
+        self.admin = AdminFacade(
+            self._admin_service, self._organization_service, self._teaching_service
+        )
 
     def initialize_database(
         self,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from academic_backend.application.admin.organization_service import OrganizationAdminService
 from academic_backend.application.admin.service import AdminService
+from academic_backend.application.admin.teaching_service import TeachingAdminService
 from academic_backend.interfaces.dto.common import OperationResult, PageResult
 from academic_backend.interfaces.dto.identity import (
     AccountAccessDTO,
@@ -55,14 +56,42 @@ from academic_backend.interfaces.dto.organization import (
     TeacherQueryRequest,
     UpdateStudentStatusRequest,
 )
+from academic_backend.interfaces.dto.teaching import (
+    AddPrerequisiteRequest,
+    AssignOfferingTeacherRequest,
+    ClassroomDTO,
+    ClassroomQueryRequest,
+    CourseDTO,
+    CourseQueryRequest,
+    CreateClassroomRequest,
+    CreateCourseRequest,
+    CreateOfferingRequest,
+    CreateScheduleRequest,
+    CreateSemesterRequest,
+    OfferingDTO,
+    OfferingDetailDTO,
+    OfferingQueryRequest,
+    OfferingTeacherDTO,
+    PrerequisiteDTO,
+    ScheduleDTO,
+    SemesterDTO,
+    SemesterQueryRequest,
+    SetCurrentSemesterRequest,
+    UpdateOfferingStatusRequest,
+    UpdateSemesterStatusRequest,
+)
 
 
 class AdminFacade:
     def __init__(
-        self, service: AdminService, organization_service: OrganizationAdminService
+        self,
+        service: AdminService,
+        organization_service: OrganizationAdminService,
+        teaching_service: TeachingAdminService,
     ) -> None:
         self._service = service
         self._organization = organization_service
+        self._teaching = teaching_service
 
     # ---------------------------------------------------------------- persons
     def create_person(self, token: str, request: CreatePersonRequest) -> OperationResult:
@@ -212,3 +241,84 @@ class AdminFacade:
 
     def list_teachers(self, token: str, request: TeacherQueryRequest) -> PageResult[TeacherDTO]:
         return self._organization.list_teachers(token, request)
+
+    # --------------------------------------------------------------- teaching
+    def create_course(self, token: str, request: CreateCourseRequest) -> OperationResult:
+        return self._teaching.create_course(token, request)
+
+    def list_courses(self, token: str, request: CourseQueryRequest) -> PageResult[CourseDTO]:
+        return self._teaching.list_courses(token, request)
+
+    def get_course(self, token: str, course_id: int) -> CourseDTO:
+        return self._teaching.get_course(token, course_id)
+
+    def add_prerequisite(self, token: str, request: AddPrerequisiteRequest) -> OperationResult:
+        return self._teaching.add_prerequisite(token, request)
+
+    def list_prerequisites(self, token: str, course_id: int) -> list[PrerequisiteDTO]:
+        return self._teaching.list_prerequisites(token, course_id)
+
+    def create_semester(self, token: str, request: CreateSemesterRequest) -> OperationResult:
+        return self._teaching.create_semester(token, request)
+
+    def list_semesters(self, token: str, request: SemesterQueryRequest) -> PageResult[SemesterDTO]:
+        return self._teaching.list_semesters(token, request)
+
+    def get_semester(self, token: str, semester_id: int) -> SemesterDTO:
+        return self._teaching.get_semester(token, semester_id)
+
+    def get_current_semester(self, token: str) -> SemesterDTO | None:
+        return self._teaching.get_current_semester(token)
+
+    def update_semester_status(
+        self, token: str, request: UpdateSemesterStatusRequest
+    ) -> OperationResult:
+        return self._teaching.update_semester_status(token, request)
+
+    def set_current_semester(
+        self, token: str, request: SetCurrentSemesterRequest
+    ) -> OperationResult:
+        return self._teaching.set_current_semester(token, request)
+
+    def create_classroom(
+        self, token: str, request: CreateClassroomRequest
+    ) -> OperationResult:
+        return self._teaching.create_classroom(token, request)
+
+    def list_classrooms(
+        self, token: str, request: ClassroomQueryRequest
+    ) -> PageResult[ClassroomDTO]:
+        return self._teaching.list_classrooms(token, request)
+
+    def create_offering(self, token: str, request: CreateOfferingRequest) -> OperationResult:
+        return self._teaching.create_offering(token, request)
+
+    def list_offerings(self, token: str, request: OfferingQueryRequest) -> PageResult[OfferingDTO]:
+        return self._teaching.list_offerings(token, request)
+
+    def get_offering(self, token: str, offering_id: int) -> OfferingDTO:
+        return self._teaching.get_offering(token, offering_id)
+
+    def get_offering_detail(self, token: str, offering_id: int) -> OfferingDetailDTO:
+        return self._teaching.get_offering_detail(token, offering_id)
+
+    def update_offering_status(
+        self, token: str, request: UpdateOfferingStatusRequest
+    ) -> OperationResult:
+        return self._teaching.update_offering_status(token, request)
+
+    def assign_offering_teacher(
+        self, token: str, request: AssignOfferingTeacherRequest
+    ) -> OperationResult:
+        return self._teaching.assign_offering_teacher(token, request)
+
+    def list_offering_teachers(
+        self, token: str, offering_id: int
+    ) -> list[OfferingTeacherDTO]:
+        return self._teaching.list_offering_teachers(token, offering_id)
+
+    def create_schedule(self, token: str, request: CreateScheduleRequest) -> OperationResult:
+        return self._teaching.create_schedule(token, request)
+
+    def list_schedules(self, token: str, offering_id: int) -> list[ScheduleDTO]:
+        return self._teaching.list_schedules(token, offering_id)
