@@ -1,0 +1,207 @@
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #7f9dff;
+  --primary-strong: #9bb3ff;
+  --primary-soft: rgba(101, 133, 245, 0.15);
+  --primary-muted: #435b9f;
+  --accent: #5bd3c1;
+  --accent-soft: rgba(46, 176, 157, 0.14);
+  --bg: #0c1323;
+  --bg-deep: #09101e;
+  --surface: #141d31;
+  --surface-2: #10192b;
+  --surface-3: #1d2941;
+  --surface-hover: #19243b;
+  --text: #e8eefc;
+  --text-2: #aebbd4;
+  --muted: #7e8eac;
+  --border: #24324b;
+  --border-strong: #384965;
+  --sidebar: #080f1e;
+  --sidebar-2: #111d36;
+  --sidebar-text: #dbe6fa;
+  --sidebar-muted: #7e91b6;
+  --sidebar-active: #223766;
+  --sidebar-accent: #78e6d2;
+  --success: #5dd5ad;
+  --success-bg: rgba(48, 176, 136, 0.15);
+  --warning: #f0b35f;
+  --warning-bg: rgba(219, 144, 42, 0.16);
+  --danger: #ff8f9d;
+  --danger-bg: rgba(218, 72, 89, 0.17);
+  --info: #82b6ff;
+  --info-bg: rgba(72, 137, 230, 0.16);
+  --purple: #bea5ff;
+  --purple-bg: rgba(129, 92, 230, 0.18);
+  --neutral-bg: #202c43;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.18);
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 14px 34px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.45);
+  --shadow-sidebar: 8px 0 28px rgba(0, 0, 0, 0.22);
+  --focus-ring: 0 0 0 3px rgba(127, 157, 255, 0.25);
+}
+
+html[data-theme="dark"] .auth-panel,
+html[data-theme="dark"] .auth-layout {
+  background:
+    radial-gradient(700px 350px at 100% 0%, rgba(91, 111, 223, 0.1), transparent 65%),
+    var(--surface);
+}
+
+html[data-theme="dark"] .auth-brand {
+  background:
+    radial-gradient(720px 600px at 95% 0%, rgba(40, 114, 195, 0.3), transparent 65%),
+    radial-gradient(600px 440px at 0% 100%, rgba(18, 113, 104, 0.25), transparent 65%),
+    linear-gradient(150deg, #091225 0%, #0f1c39 58%, #091b2d 100%);
+}
+
+html[data-theme="dark"] .topbar {
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+}
+
+html[data-theme="dark"] .btn-primary {
+  border-color: #6e8eff;
+  background: linear-gradient(180deg, #7394ff, #5777e0);
+  color: #081328;
+  box-shadow: 0 5px 14px rgba(25, 53, 135, 0.36);
+}
+
+html[data-theme="dark"] .btn-primary:hover:not(:disabled) {
+  border-color: #92acff;
+  background: linear-gradient(180deg, #88a6ff, #6684e9);
+  color: #050e20;
+}
+
+html[data-theme="dark"] .btn-secondary {
+  background: var(--surface-2);
+}
+
+html[data-theme="dark"] .table-avatar {
+  color: var(--primary);
+}
+
+html[data-theme="dark"] .timetable-cell.empty {
+  background:
+    repeating-linear-gradient(135deg, transparent, transparent 13px, rgba(112, 138, 186, 0.1) 13px, rgba(112, 138, 186, 0.1) 14px),
+    var(--surface-2);
+}
+
+html[data-theme="dark"] .modal-backdrop,
+html[data-theme="dark"] .drawer-backdrop {
+  background: rgba(0, 4, 13, 0.66);
+}
+
+html[data-theme="dark"] .auth-brand-foot {
+  color: #7588ae;
+}
+
+html[data-density="compact"] {
+  --topbar-height: 56px;
+  --control-height: 34px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+}
+
+html[data-density="compact"] body {
+  font-size: 13px;
+}
+
+html[data-density="compact"] .page-scroll {
+  padding-top: 18px;
+  padding-bottom: 30px;
+}
+
+html[data-density="compact"] .page-head {
+  margin-bottom: 14px;
+}
+
+html[data-density="compact"] .page-title {
+  font-size: 24px;
+}
+
+html[data-density="compact"] .stack {
+  gap: 13px;
+}
+
+html[data-density="compact"] .card-header {
+  padding: 14px 16px 0;
+}
+
+html[data-density="compact"] .card-body {
+  padding: 14px 16px 16px;
+}
+
+html[data-density="compact"] .card-footer {
+  padding: 10px 16px;
+}
+
+html[data-density="compact"] .data-table th,
+html[data-density="compact"] .data-table td {
+  padding: 8px 11px;
+}
+
+html[data-density="compact"] .kpi-card {
+  min-height: 107px;
+  padding: 13px 15px;
+}
+
+html[data-density="compact"] .kpi-value {
+  font-size: 25px;
+}
+
+html[data-density="compact"] .btn {
+  height: var(--control-height);
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+html[data-density="compact"] .btn-sm {
+  height: 29px;
+  padding: 0 9px;
+}
+
+html[data-density="compact"] .input,
+html[data-density="compact"] .select {
+  height: var(--control-height);
+  font-size: 12.5px;
+}
+
+html[data-density="compact"] .nav-link,
+html[data-density="compact"] .nav-group-toggle {
+  min-height: 33px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+html[data-density="compact"] .nav-sublist .nav-link {
+  min-height: 30px;
+}
+
+html[data-density="compact"] .hero-card {
+  padding: 21px 24px;
+}
+
+html[data-density="compact"] .hero-main h1 {
+  font-size: 28px;
+}
+
+html[data-density="compact"] .course-card {
+  padding: 13px;
+  gap: 9px;
+}
+
+html[data-density="compact"] .modal-head,
+html[data-density="compact"] .drawer-head {
+  padding: 15px 18px 12px;
+}
+
+html[data-density="compact"] .modal-body,
+html[data-density="compact"] .drawer-body {
+  padding: 15px 18px;
+}
+
+html[data-density="compact"] .modal-foot,
+html[data-density="compact"] .drawer-foot {
+  padding: 11px 18px;
+}
