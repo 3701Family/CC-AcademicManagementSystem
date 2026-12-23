@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Embedded WKGDB runtime files (including .pyd) must be tracked.
+!vendor/wkgdb/
+!vendor/wkgdb/**
+
+# Local runtime data for the embedded WKGDB instance.
+runtime/

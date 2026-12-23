@@ -8,6 +8,11 @@ from pathlib import Path
 from typing import Mapping
 from urllib.parse import urlparse
 
+from academic_backend.config.paths import (
+    DEFAULT_WKGDB_DATA_DIR,
+    DEFAULT_WKGDB_SERVER_PATH,
+)
+
 
 @dataclass(frozen=True)
 class AppConfig:
@@ -26,9 +31,19 @@ class AppConfig:
     page_size: int = 20
     max_page_size: int = 200
     database_data_dir: Path | None = None
+    wkgdb_server_path: Path | None = None
+    auto_start_database: bool = True
+    wkgdb_startup_timeout_seconds: float = 20.0
     backup_dir: Path | None = None
     export_dir: Path | None = None
     log_level: str = "INFO"
+
+    def __post_init__(self) -> None:
+        if self.auto_start_database:
+            if self.wkgdb_server_path is None:
+                object.__setattr__(self, "wkgdb_server_path", DEFAULT_WKGDB_SERVER_PATH)
+            if self.database_data_dir is None:
+                object.__setattr__(self, "database_data_dir", DEFAULT_WKGDB_DATA_DIR)
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "AppConfig":
@@ -37,6 +52,12 @@ class AppConfig:
         def _optional_path(name: str) -> Path | None:
             raw = env.get(name, "").strip()
             return Path(raw) if raw else None
+
+        def _bool_env(name: str, default: bool) -> bool:
+            raw = env.get(name)
+            if raw is None:
+                return default
+            return raw.strip().lower() in {"1", "true", "yes", "on"}
 
         return cls(
             db_url=env.get("ACADEMIC_DB_URL", cls.db_url),
@@ -49,6 +70,11 @@ class AppConfig:
             page_size=int(env.get("ACADEMIC_PAGE_SIZE", "20")),
             max_page_size=int(env.get("ACADEMIC_MAX_PAGE_SIZE", "200")),
             database_data_dir=_optional_path("ACADEMIC_DATABASE_DATA_DIR"),
+            wkgdb_server_path=_optional_path("ACADEMIC_WKGDB_SERVER_PATH"),
+            auto_start_database=_bool_env("ACADEMIC_AUTO_START_DATABASE", True),
+            wkgdb_startup_timeout_seconds=float(
+                env.get("ACADEMIC_WKGDB_STARTUP_TIMEOUT_SECONDS", "20")
+            ),
             backup_dir=_optional_path("ACADEMIC_BACKUP_DIR"),
             export_dir=_optional_path("ACADEMIC_EXPORT_DIR"),
             log_level=env.get("ACADEMIC_LOG_LEVEL", "INFO"),
@@ -70,6 +96,8 @@ class AppConfig:
             raise ValueError("ACADEMIC_SESSION_TTL_SECONDS 不能小于 60")
         if self.page_size < 1 or self.max_page_size < self.page_size:
             raise ValueError("分页配置不合法")
+        if self.wkgdb_startup_timeout_seconds <= 0:
+            raise ValueError("ACADEMIC_WKGDB_STARTUP_TIMEOUT_SECONDS 必须大于 0")
         if self.log_level.upper() not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
             raise ValueError("ACADEMIC_LOG_LEVEL 不合法")
 
@@ -80,5 +108,12 @@ class AppConfig:
             "db_timeout_seconds": self.db_timeout_seconds,
             "db_max_retries": self.db_max_retries,
             "session_ttl_seconds": self.session_ttl_seconds,
+            "auto_start_database": self.auto_start_database,
+            "wkgdb_server_path": (
+                str(self.wkgdb_server_path) if self.wkgdb_server_path else None
+            ),
+            "database_data_dir": (
+                str(self.database_data_dir) if self.database_data_dir else None
+            ),
             "log_level": self.log_level,
         }
