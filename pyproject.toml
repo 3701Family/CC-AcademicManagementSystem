@@ -10,4 +10,4 @@ requires-python = ">=3.10"
 dependencies = []
 
 [tool.setuptools.packages.find]
-include = ["academic_backend*"]
+include = ["academic_backend*", "academic_http*"]
