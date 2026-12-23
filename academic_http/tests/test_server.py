@@ -1,0 +1,269 @@
+from __future__ import annotations
+
+import json
+import threading
+import unittest
+from urllib.error import HTTPError
+from urllib.request import ProxyHandler, Request, build_opener
+
+from academic_http.router import FacadeRouter
+from academic_http.server import build_server
+from academic_http.tests.support import FakeBackend
+
+_MISSING = object()
+
+
+class ServerTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.backend = FakeBackend()
+        cls.server = build_server(
+            cls.backend,
+            host="127.0.0.1",
+            port=0,
+            router=FacadeRouter(cls.backend),
+        )
+        cls.port = int(cls.server.server_address[1])
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.opener = build_opener(ProxyHandler({}))
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=5)
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        payload=_MISSING,
+        *,
+        token: str | None = None,
+        raw: bytes | None = None,
+        content_type: str = "application/json",
+        port: int | None = None,
+    ):
+        url = f"http://127.0.0.1:{port or self.port}{path}"
+        if raw is not None:
+            data = raw
+        elif payload is _MISSING:
+            data = None
+        else:
+            data = json.dumps(payload).encode("utf-8")
+        headers: dict[str, str] = {}
+        if data is not None:
+            headers["Content-Type"] = content_type
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        request = Request(url, data=data, headers=headers, method=method)
+        try:
+            with self.opener.open(request, timeout=5) as response:
+                body = response.read()
+                return response.status, dict(response.headers), json.loads(body) if body else None
+        except HTTPError as error:
+            body = error.read()
+            return error.code, dict(error.headers), json.loads(body) if body else None
+
+    def test_health_endpoint(self) -> None:
+        status, _, payload = self.request("GET", "/health")
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["data"]["protocol_version"], 2)
+        self.assertTrue(payload["data"]["capabilities"]["crash_recovery"])
+
+    def test_route_catalog(self) -> None:
+        status, _, payload = self.request("GET", "/api/routes")
+        self.assertEqual(status, 200)
+        self.assertIn("auth", payload["data"]["facades"])
+        self.assertIn("login", payload["data"]["facades"]["auth"])
+        self.assertTrue(
+            payload["data"]["facades"]["admin"]["create_college"]["token_required"]
+        )
+
+    def test_login_and_authorized_calls(self) -> None:
+        status, _, payload = self.request(
+            "POST",
+            "/api/auth/login",
+            {"username": "admin", "password": "secret"},
+        )
+        self.assertEqual(status, 200)
+        token = payload["data"]["session_token"]
+        self.assertEqual(token, "admin-token")
+
+        status, _, payload = self.request(
+            "POST", "/api/admin/list_roles", {}, token=token
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["data"][0]["role_code"], "admin")
+
+        status, _, payload = self.request(
+            "POST",
+            "/api/admin/create_college",
+            {"college_code": "CS", "college_name": "计算机学院"},
+            token=token,
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["data"]["resource_id"], 1)
+
+        status, _, payload = self.request(
+            "POST",
+            "/api/admin/create_college",
+            {"request": {"college_code": "CS", "college_name": "计算机学院"}},
+            token=token,
+        )
+        self.assertEqual(status, 200)
+
+        status, _, payload = self.request(
+            "POST", "/api/admin/get_person", {"person_id": 7}, token=token
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["data"]["person_id"], 7)
+
+        status, _, payload = self.request(
+            "POST", "/api/system/list_configs", {}, token=token
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["data"][0]["config_key"], "academic.allow_self_registration")
+
+        status, _, payload = self.request(
+            "POST",
+            "/api/teacher/enter_grades",
+            {
+                "offering_id": 10,
+                "entries": [
+                    {"enrollment_id": 1, "usual_score": "80", "exam_score": "90"}
+                ],
+            },
+            token=token,
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["data"]["data"]["entry_count"], 1)
+
+    def test_authentication_and_permission_errors(self) -> None:
+        status, _, payload = self.request("POST", "/api/admin/list_roles", {})
+        self.assertEqual(status, 401)
+        self.assertFalse(payload["ok"])
+        self.assertEqual(payload["error"]["code"], "UNAUTHENTICATED")
+
+        status, _, payload = self.request(
+            "POST",
+            "/api/auth/login",
+            {"username": "admin", "password": "wrong"},
+        )
+        self.assertEqual(status, 401)
+        self.assertFalse(payload["ok"])
+
+        status, _, payload = self.request(
+            "POST", "/api/admin/list_roles", {}, token="student-token"
+        )
+        self.assertEqual(status, 403)
+        self.assertEqual(payload["error"]["code"], "PERMISSION_DENIED")
+
+    def test_application_error_status_mapping(self) -> None:
+        cases = {
+            "DUP": (409, "CONFLICT"),
+            "BAD": (422, "BUSINESS_RULE"),
+            "MISSING": (404, "NOT_FOUND"),
+        }
+        for college_code, (expected_status, expected_code) in cases.items():
+            status, _, payload = self.request(
+                "POST",
+                "/api/admin/create_college",
+                {"college_code": college_code, "college_name": "测试学院"},
+                token="admin-token",
+            )
+            self.assertEqual(status, expected_status, college_code)
+            self.assertEqual(payload["error"]["code"], expected_code, college_code)
+
+    def test_route_and_method_errors(self) -> None:
+        status, _, payload = self.request("POST", "/api/nope/method", {})
+        self.assertEqual(status, 404)
+        self.assertEqual(payload["error"]["code"], "ROUTE_NOT_FOUND")
+
+        status, _, payload = self.request("GET", "/nope")
+        self.assertEqual(status, 404)
+        self.assertFalse(payload["ok"])
+
+        status, headers, payload = self.request("GET", "/api/auth/login")
+        self.assertEqual(status, 405)
+        self.assertEqual(headers.get("Allow"), "POST")
+        self.assertEqual(payload["error"]["code"], "METHOD_NOT_ALLOWED")
+
+        status, headers, _ = self.request("POST", "/health", {})
+        self.assertEqual(status, 405)
+        self.assertEqual(headers.get("Allow"), "GET")
+
+        status, _, _ = self.request("POST", "/api/routes", {})
+        self.assertEqual(status, 405)
+
+    def test_request_validation_errors(self) -> None:
+        status, _, payload = self.request(
+            "POST", "/api/auth/login", raw=b"{bad json"
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(payload["error"]["code"], "INVALID_ARGUMENT")
+
+        status, _, payload = self.request(
+            "POST",
+            "/api/auth/login",
+            {"username": "admin", "password": "secret", "unknown": 1},
+        )
+        self.assertEqual(status, 400)
+        self.assertFalse(payload["ok"])
+
+        status, _, payload = self.request(
+            "POST",
+            "/api/admin/create_college",
+            {"college_code": "CS"},
+            token="admin-token",
+        )
+        self.assertEqual(status, 400)
+
+        status, _, _ = self.request(
+            "POST",
+            "/api/admin/get_person",
+            {"person_id": "7"},
+            token="admin-token",
+        )
+        self.assertEqual(status, 400)
+
+    def test_media_type_and_body_limits(self) -> None:
+        status, _, payload = self.request(
+            "POST",
+            "/api/auth/login",
+            raw=json.dumps({"username": "admin", "password": "secret"}).encode(),
+            content_type="text/plain",
+        )
+        self.assertEqual(status, 415)
+        self.assertEqual(payload["error"]["code"], "UNSUPPORTED_MEDIA_TYPE")
+
+        backend = FakeBackend()
+        small_server = build_server(
+            backend,
+            host="127.0.0.1",
+            port=0,
+            max_body_bytes=32,
+            router=FacadeRouter(backend),
+        )
+        port = int(small_server.server_address[1])
+        thread = threading.Thread(target=small_server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            status, _, payload = self.request(
+                "POST",
+                "/api/auth/login",
+                {"username": "admin", "password": "secret", "extra": "x" * 100},
+                port=port,
+            )
+            self.assertEqual(status, 413)
+            self.assertEqual(payload["error"]["code"], "REQUEST_TOO_LARGE")
+        finally:
+            small_server.shutdown()
+            small_server.server_close()
+            thread.join(timeout=5)
+
+
+if __name__ == "__main__":
+    unittest.main()
