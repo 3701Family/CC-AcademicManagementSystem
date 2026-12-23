@@ -6,9 +6,14 @@ import json
 import logging
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Mapping
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
-from academic_backend.interfaces.errors import AppError, NotFoundError, ValidationError
+from academic_backend.interfaces.errors import (
+    AppError,
+    InternalError,
+    NotFoundError,
+    ValidationError,
+)
 from academic_backend.interfaces.dto.serialize import to_primitive
 
 from academic_http.errors import HttpRequestError, status_for_app_error
@@ -50,6 +55,15 @@ class AcademicHttpRequestHandler(BaseHTTPRequestHandler):
             if path == "/api/routes":
                 self._send_success(self.server.router.catalog())
                 return
+            csv_route = self._csv_route(path)
+            if csv_route is not None:
+                action, dataset = csv_route
+                if action == "datasets":
+                    self._handle_csv_datasets()
+                    return
+                if action == "export" and dataset is not None:
+                    self._handle_csv_export(dataset)
+                    return
             self._handle_unsupported("GET")
         except HttpRequestError as error:
             self._send_http_error(error)
@@ -67,6 +81,23 @@ class AcademicHttpRequestHandler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 self._send_http_error(
                     HttpRequestError(405, "METHOD_NOT_ALLOWED", "method not allowed", {"Allow": "GET"})
+                )
+                return
+            csv_route = self._csv_route(path)
+            if csv_route is not None:
+                action, dataset = csv_route
+                if action == "import" and dataset is not None:
+                    self._handle_csv_import(dataset)
+                    return
+                self._discard_body()
+                self.close_connection = True
+                self._send_http_error(
+                    HttpRequestError(
+                        405,
+                        "METHOD_NOT_ALLOWED",
+                        "method not allowed",
+                        {"Allow": "GET"},
+                    )
                 )
                 return
             route = self._api_route(path)
@@ -143,6 +174,9 @@ class AcademicHttpRequestHandler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path.rstrip("/")
         return path or "/"
 
+    def _query(self) -> dict[str, list[str]]:
+        return parse_qs(urlsplit(self.path).query)
+
     def _cors_headers(self) -> dict[str, str]:
         """Allow the local WebView/dev origin to call the loopback gateway.
 
@@ -175,13 +209,36 @@ class AcademicHttpRequestHandler(BaseHTTPRequestHandler):
             return parts[1], parts[2]
         return None
 
+    @staticmethod
+    def _csv_route(path: str) -> tuple[str, str | None] | None:
+        parts = path.strip("/").split("/")
+        if (
+            len(parts) == 3
+            and parts[0] == "api"
+            and parts[1] == "csv"
+            and parts[2] == "datasets"
+        ):
+            return "datasets", None
+        if (
+            len(parts) == 4
+            and parts[0] == "api"
+            and parts[1] == "csv"
+            and parts[2] in {"export", "import"}
+            and parts[3]
+        ):
+            return parts[2], parts[3]
+        return None
+
     def _handle_unsupported(self, requested: str) -> None:
         try:
             self._discard_body()
             self.close_connection = True
             path = self._path()
+            csv_route = self._csv_route(path)
             if path in ("/health", "/api/routes"):
                 allow = "GET"
+            elif csv_route is not None:
+                allow = "POST" if csv_route[0] == "import" else "GET"
             else:
                 route = self._api_route(path)
                 if route is None:
@@ -305,7 +362,98 @@ class AcademicHttpRequestHandler(BaseHTTPRequestHandler):
             raise ValidationError("请求体必须是 JSON 对象")
         return payload
 
+    def _read_csv_body(self) -> str:
+        length_header = self.headers.get("Content-Length")
+        if length_header is None:
+            length = 0
+        else:
+            try:
+                length = int(length_header)
+            except ValueError:
+                self.close_connection = True
+                raise ValidationError("Content-Length 不合法") from None
+            if length < 0:
+                self.close_connection = True
+                raise ValidationError("Content-Length 不合法")
+        if length > self.server.max_body_bytes:
+            self._discard_body()
+            self.close_connection = True
+            raise HttpRequestError(
+                413, "REQUEST_TOO_LARGE", "request body is too large"
+            )
+        if length == 0:
+            raise ValidationError("CSV 请求体为空")
+        content_type = self.headers.get("Content-Type", "")
+        media_type, _, parameters = content_type.partition(";")
+        allowed_types = {
+            "text/csv",
+            "application/csv",
+            "application/vnd.ms-excel",
+            "application/octet-stream",
+        }
+        if not content_type or media_type.strip().lower() not in allowed_types:
+            self._discard_body()
+            self.close_connection = True
+            raise HttpRequestError(
+                415,
+                "UNSUPPORTED_MEDIA_TYPE",
+                "Content-Type must be text/csv",
+            )
+        for parameter in parameters.split(";"):
+            key, separator, value = parameter.strip().partition("=")
+            if separator and key.strip().lower() == "charset":
+                charset = value.strip().strip('"').lower()
+                if charset not in ("utf-8", "utf8"):
+                    self._discard_body()
+                    self.close_connection = True
+                    raise HttpRequestError(
+                        415,
+                        "UNSUPPORTED_MEDIA_TYPE",
+                        "only UTF-8 CSV is supported",
+                    )
+        raw = self.rfile.read(length)
+        if len(raw) != length:
+            raise ValidationError("请求体不完整")
+        try:
+            return raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise ValidationError("CSV 请求体不是合法的 UTF-8") from None
+
     # ---------------------------------------------------------------- handlers
+    def _handle_csv_datasets(self) -> None:
+        token = self._token()
+        result = self.server.router.call("admin", "list_csv_datasets", {}, token)
+        self._send_success(result)
+
+    def _handle_csv_export(self, dataset: str) -> None:
+        token = self._token()
+        template_value = self._query().get("template", ["0"])[0].strip().lower()
+        template = template_value in {"1", "true", "yes", "on"}
+        result = self.server.router.call(
+            "admin",
+            "export_csv",
+            {"dataset": dataset, "template": template},
+            token,
+        )
+        payload = to_primitive(result)
+        content = payload.get("content")
+        file_name = payload.get("file_name") or f"{dataset}.csv"
+        if not isinstance(content, str):
+            raise InternalError("CSV export response is invalid")
+        self._send_csv(content, str(file_name))
+
+    def _handle_csv_import(self, dataset: str) -> None:
+        token = self._token()
+        content = self._read_csv_body()
+        mode = self._query().get("mode", ["skip_existing"])[0]
+        result = self.server.router.call(
+            "admin",
+            "import_csv",
+            {"dataset": dataset, "content": content, "mode": mode},
+            token,
+        )
+        self._send_success(result)
+
     def _handle_health(self) -> None:
         health = self.server.backend.health()
         self._send_success(
@@ -359,6 +507,23 @@ class AcademicHttpRequestHandler(BaseHTTPRequestHandler):
         if self.close_connection:
             self.send_header("Connection", "close")
         for name, value in response_headers.items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _send_csv(self, content: str, file_name: str) -> None:
+        data = content.encode("utf-8")
+        headers = self._cors_headers()
+        if headers:
+            headers["Access-Control-Expose-Headers"] = "Content-Disposition"
+        headers["Content-Disposition"] = f'attachment; filename="{file_name}"'
+        headers["Cache-Control"] = "no-store"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/csv; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        if self.close_connection:
+            self.send_header("Connection", "close")
+        for name, value in headers.items():
             self.send_header(name, value)
         self.end_headers()
         self.wfile.write(data)

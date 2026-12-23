@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from academic_backend.application.admin.academic_service import AcademicAdminService
+from academic_backend.application.admin.csv_service import CsvTransferService
 from academic_backend.application.admin.organization_service import OrganizationAdminService
 from academic_backend.application.admin.service import AdminService
 from academic_backend.application.admin.teaching_service import TeachingAdminService
@@ -98,6 +99,15 @@ class AcademicBackend:
             backup_service=self._backup_service,
             db=self._db,
         )
+        self._csv_service = CsvTransferService(
+            self._uow,
+            self._auth_service,
+            self._audit,
+            self._admin_service,
+            self._organization_service,
+            self._teaching_service,
+            self.config,
+        )
         self.auth = AuthFacade(self._auth_service)
         self.admin = AdminFacade(
             self._admin_service,
@@ -105,6 +115,7 @@ class AcademicBackend:
             self._teaching_service,
             self._academic_admin_service,
             self._reporting_service,
+            self._csv_service,
         )
         self.student = StudentFacade(self._student_service)
         self.teacher = TeacherFacade(self._teacher_service)
