@@ -8,6 +8,7 @@
 - [内嵌 WKGDB 运行说明](docs/embedded-wkgdb.md)
 - [HTTP API 与传输协议](docs/http-api.md)
 - [CSV 批量导入导出](docs/csv-import-export.md)
+- [CSV 模板填写指南](docs/csv-template-guide.md)：15 个模板每列的含义、合法值、默认值、自然键、引用关系与可照抄示例。
 - [Python Facade / HTTP API 参考](docs/api-reference.md)
 - [WKGDB HTTP/JSON 通讯协议 v2](docs/Communication-Protocol-v2.md)
 - [学业管理系统后端架构](docs/学业管理系统后端架构.txt)
@@ -245,7 +246,7 @@ python -m academic_http --host 127.0.0.1 --port 8080
 
 ## CSV 批量导入导出
 
-管理员可通过 Python 门面和 HTTP 接口批量导入/导出 15 个基础数据集：学院、专业、班级、人员、账号、辅导员、教师、学生、课程、先修关系、学期、教室、教学班、教学班教师和排课。详细列定义与导入顺序见 [docs/csv-import-export.md](docs/csv-import-export.md)。
+管理员可通过 Python 门面和 HTTP 接口批量导入/导出 15 个基础数据集：学院、专业、班级、人员、账号、辅导员、教师、学生、课程、先修关系、学期、教室、教学班、教学班教师和排课。接口与列定义见 [docs/csv-import-export.md](docs/csv-import-export.md)；**不知道模板每列怎么填，请看 [CSV 模板填写指南](docs/csv-template-guide.md)**（逐列说明、默认值、枚举、引用关系、15 个可直接照抄的完整示例）。
 
 前端入口：管理员登录后打开“管理中心 → 数据交换 → CSV 导入导出”。页面支持完整数据导出、空白模板下载、CSV 文件上传导入、粘贴文本导入、`skip_existing` / `fail_existing` 重复处理和逐行错误表格。文件上传走 `POST /api/csv/import/{dataset}`，完整导出走 `admin.export_csv`，模板下载走 `GET /api/csv/export/{dataset}?template=1`，粘贴导入走 `admin.import_csv`。
 
