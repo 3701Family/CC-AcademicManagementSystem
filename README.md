@@ -103,6 +103,24 @@ backend.close()
 所有写用例在应用服务层开启事务并记录审计；写操作返回 `OperationResult`，其中包含审计编号。
 选课、退课、成绩修改/审核等关键写操作支持幂等键，重复请求不会重复执行。
 
+## 独立 HTTP 网关
+
+`academic_http` 是独立于后端的传输模块，只调用公开 Facade、DTO 和错误模型，不修改业务代码。
+完整协议见 [academic_http/README.md](academic_http/README.md)。
+
+```powershell
+$env:PYTHONPATH = (Get-Location).Path
+python -m academic_http --host 127.0.0.1 --port 8080
+```
+
+约定：
+
+- 所有 Facade 方法映射为 `POST /api/{facade}/{method}`，例如 `/api/admin/create_college`。
+- `GET /health` 返回后端和 WKGDB 健康状态；`GET /api/routes` 返回可用方法及其参数。
+- 登录后把 `session_token` 放进 `Authorization: Bearer <token>` 请求头。
+- 请求体按目标 DTO 的类型注解自动解码，成功响应为 `{"ok": true, "data": ...}`，错误响应为 `{"ok": false, "error": ...}`。
+- 单 DTO 参数可直接传 DTO 字段，也可显式使用 `{"request": {...}}`。
+
 ## 冷备与恢复
 
 冷备要求 WKGDB 已停止，且后端进程仍持有未过期的管理员登录会话：
@@ -132,6 +150,7 @@ backend.system.restore_backup(
 ```powershell
 $env:PYTHONPATH = (Get-Location).Path
 python -m unittest discover -s academic_backend/tests -p "test_*.py" -v
+python -m unittest discover -s academic_http/tests -p "test_*.py" -v
 ```
 
 WKGDB 集成测试需要额外设置：
