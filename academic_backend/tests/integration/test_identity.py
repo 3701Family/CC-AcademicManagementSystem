@@ -122,10 +122,23 @@ class IdentityIntegrationTestCase(unittest.TestCase):
         reviewed = self.backend.admin.review_registration(
             self.admin.session_token,
             RegistrationReviewRequest(
-                request_id=target.request_id, approved=True, role_codes=("student",)
+                request_id=target.request_id,
+                approved=True,
+                role_codes=("student",),
+                idempotency_key=f"review-reg-{self.suffix}",
+            ),
+        )
+        repeated = self.backend.admin.review_registration(
+            self.admin.session_token,
+            RegistrationReviewRequest(
+                request_id=target.request_id,
+                approved=True,
+                role_codes=("student",),
+                idempotency_key=f"review-reg-{self.suffix}",
             ),
         )
         self.assertEqual(reviewed.status, "approved")
+        self.assertEqual(reviewed.resource_id, repeated.resource_id)
         session = self.backend.auth.login(
             LoginRequest(username=username, password="RegUser123!")
         )
@@ -142,10 +155,23 @@ class IdentityIntegrationTestCase(unittest.TestCase):
             for item in requests.items
             if item.account_id == session.account_id and item.role_code == "teacher"
         )
-        self.backend.admin.review_role_request(
+        role_review = self.backend.admin.review_role_request(
             self.admin.session_token,
-            RoleRequestReviewRequest(request_id=role_request.request_id, approved=True),
+            RoleRequestReviewRequest(
+                request_id=role_request.request_id,
+                approved=True,
+                idempotency_key=f"review-role-{self.suffix}",
+            ),
         )
+        repeated_role_review = self.backend.admin.review_role_request(
+            self.admin.session_token,
+            RoleRequestReviewRequest(
+                request_id=role_request.request_id,
+                approved=True,
+                idempotency_key=f"review-role-{self.suffix}",
+            ),
+        )
+        self.assertEqual(role_review.resource_id, repeated_role_review.resource_id)
         permissions = self.backend.auth.get_permissions(session.session_token).permissions
         self.assertIn("teacher.self", permissions)
 

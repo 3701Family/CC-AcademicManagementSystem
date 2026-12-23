@@ -8,6 +8,10 @@ from academic_backend.domain.identity import rules as identity_rules
 from academic_backend.infrastructure.audit import AuditService
 from academic_backend.infrastructure.query_services.identity_queries import IdentityQueryService
 from academic_backend.infrastructure.repositories.identity import IdentityRepository
+from academic_backend.infrastructure.security.idempotency import (
+    IdempotencyStore,
+    request_fingerprint,
+)
 from academic_backend.infrastructure.security.password import PasswordHasher
 from academic_backend.infrastructure.security.rbac import (
     AuthPrincipal,
@@ -453,7 +457,20 @@ class AdminService:
         self, token: str, request: RegistrationReviewRequest
     ) -> OperationResult:
         principal = self._principal(token, PermissionCode.REQUEST_REVIEW)
+        key = request.idempotency_key.strip() if request.idempotency_key else None
         with self._uow.write() as uow:
+            store = IdempotencyStore(uow)
+            fingerprint = request_fingerprint(
+                {
+                    "request_id": request.request_id,
+                    "approved": request.approved,
+                    "role_codes": request.role_codes,
+                    "remark": request.remark,
+                }
+            )
+            cached = store.lookup("identity.registration.review", key, fingerprint)
+            if cached is not None:
+                return cached
             repo = IdentityRepository(uow)
             registration = repo.get_registration_request(request.request_id)
             if registration is None:
@@ -472,13 +489,15 @@ class AdminService:
                     target_type="registration_request",
                     target_id=request.request_id,
                 )
-                return OperationResult(
+                result = OperationResult(
                     operation="identity.registration.reject",
                     resource_type="registration_request",
                     resource_id=request.request_id,
                     status="rejected",
                     audit_id=audit_id,
                 )
+                store.save("identity.registration.review", key, fingerprint, result)
+                return result
 
             username = identity_rules.normalize_username(registration.desired_username)
             if repo.account_exists_username(username):
@@ -516,14 +535,16 @@ class AdminService:
                     "roles": [role.role_code for role in roles],
                 },
             )
-        return OperationResult(
-            operation="identity.registration.approve",
-            resource_type="account",
-            resource_id=account_id,
-            status="approved",
-            audit_id=audit_id,
-            data={"request_id": request.request_id, "username": username},
-        )
+            result = OperationResult(
+                operation="identity.registration.approve",
+                resource_type="account",
+                resource_id=account_id,
+                status="approved",
+                audit_id=audit_id,
+                data={"request_id": request.request_id, "username": username},
+            )
+            store.save("identity.registration.review", key, fingerprint, result)
+            return result
 
     def list_role_requests(
         self, token: str, request: RoleRequestQueryRequest
@@ -537,7 +558,19 @@ class AdminService:
         self, token: str, request: RoleRequestReviewRequest
     ) -> OperationResult:
         principal = self._principal(token, PermissionCode.REQUEST_REVIEW)
+        key = request.idempotency_key.strip() if request.idempotency_key else None
         with self._uow.write() as uow:
+            store = IdempotencyStore(uow)
+            fingerprint = request_fingerprint(
+                {
+                    "request_id": request.request_id,
+                    "approved": request.approved,
+                    "remark": request.remark,
+                }
+            )
+            cached = store.lookup("identity.role_request.review", key, fingerprint)
+            if cached is not None:
+                return cached
             repo = IdentityRepository(uow)
             role_request = repo.get_role_request(request.request_id)
             if role_request is None:
@@ -567,13 +600,15 @@ class AdminService:
                 target_id=request.request_id,
                 detail={"account_id": role_request.account_id, "role_code": role_request.role_code},
             )
-        return OperationResult(
-            operation=action,
-            resource_type="role_request",
-            resource_id=request.request_id,
-            status=status,
-            audit_id=audit_id,
-        )
+            result = OperationResult(
+                operation=action,
+                resource_type="role_request",
+                resource_id=request.request_id,
+                status=status,
+                audit_id=audit_id,
+            )
+            store.save("identity.role_request.review", key, fingerprint, result)
+            return result
 
     # ---------------------------------------------------------------- audit
     def list_audit(self, token: str, request: AuditQueryRequest) -> PageResult[AuditLogDTO]:

@@ -235,6 +235,7 @@ class RegistrationReviewRequest(Dto):
     approved: bool
     role_codes: tuple[str, ...] = ("student",)
     remark: str = ""
+    idempotency_key: str | None = None
 
 
 @dataclass(frozen=True)
@@ -248,6 +249,7 @@ class RoleRequestReviewRequest(Dto):
     request_id: int
     approved: bool
     remark: str = ""
+    idempotency_key: str | None = None
 
 
 @dataclass(frozen=True)
