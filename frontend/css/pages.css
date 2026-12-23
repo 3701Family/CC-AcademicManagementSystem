@@ -778,11 +778,207 @@ button.schedule-block:hover {
   font-size: 12.5px;
 }
 
+.csv-workspace {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+
+.csv-dataset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.csv-dataset-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast);
+}
+
+.csv-dataset-item:hover {
+  border-color: var(--border);
+  background: var(--surface-hover);
+}
+
+.csv-dataset-item.is-active {
+  border-color: color-mix(in srgb, var(--primary) 24%, transparent);
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
+
+.csv-dataset-glyph {
+  display: grid;
+  flex: none;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--primary);
+}
+
+.csv-dataset-item.is-active .csv-dataset-glyph {
+  background: var(--surface);
+}
+
+.csv-dataset-label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.csv-dataset-name {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.csv-dataset-key {
+  overflow: hidden;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csv-detail-section {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.csv-input-modes {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+}
+
+.csv-input-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.csv-input-mode:hover {
+  color: var(--primary-strong);
+}
+
+.csv-input-mode.is-active {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--primary-strong);
+  box-shadow: var(--shadow-xs);
+}
+
+.csv-dropzone {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 15px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: border-color var(--motion-fast), background var(--motion-fast);
+}
+
+.csv-dropzone:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.csv-dropzone-icon {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--primary);
+}
+
+.csv-dropzone-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.csv-dropzone-text strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csv-dropzone-text span {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.csv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.csv-chip {
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.csv-chip.required {
+  border-color: color-mix(in srgb, var(--warning) 18%, transparent);
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.csv-error-wrap {
+  max-height: 430px;
+  overflow: auto;
+}
+
+.csv-error-message {
+  white-space: normal;
+  word-break: break-word;
+}
+
 @media (max-width: 1080px) {
   .dashboard-quick,
   .report-grid,
   .profile-grid,
-  .two-column-form {
+  .two-column-form,
+  .csv-workspace {
     grid-template-columns: minmax(0, 1fr);
   }
 }

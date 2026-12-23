@@ -21,6 +21,7 @@
 - `frontend/js/pages/`：登录/注册/首次初始化、工作台、学生、教师、辅导员、管理员、报表中心与系统运维页面。
 - `frontend/js/pages/reporting/`：选课、饱和度、教师授课、教师工作量、教室占用、Top N 课程与导出任务。
 - `frontend/js/pages/system/`：系统状态、配置、阈值、冷备/校验/恢复、数据清理与清理批次。
+- `frontend/js/pages/admin/csv-transfer.js`：15 个管理员基础数据集的 CSV 导出、模板下载、文件上传导入与粘贴导入。
 - `frontend/js/charts/` 与 `frontend/assets/vendor/echarts/`：本地 ECharts 适配、图表注册与离线资源。
 
 浏览器开发预览（将 `frontend/js/config.js` 中的 `apiBaseUrl` 指向已启动的后端）：
@@ -29,7 +30,7 @@
 python -m http.server 19090 --bind 127.0.0.1 --directory frontend
 ```
 
-浏览器模式使用 Blob 下载 CSV；桌面模式通过 pywebview 原生保存对话框写出客户端生成的 CSV。报表导出由后端生成 CSV 与导出任务记录。当前仅提供 CSV 导出，不提供 CSV 导入（后端未提供导入接口）。 
+浏览器模式使用 Blob 下载 CSV；桌面模式通过 pywebview 原生保存对话框写出客户端生成的 CSV。报表导出由后端生成 CSV 与导出任务记录。管理员可在“管理中心 → 数据交换 → CSV 导入导出”导出数据集、下载空白模板、上传或粘贴 CSV 导入，并查看带 CSV 行号的逐行错误。详细规则见 [docs/csv-import-export.md](docs/csv-import-export.md)。
 
 ## 桌面版与独立分发
 
@@ -241,6 +242,8 @@ python -m academic_http --host 127.0.0.1 --port 8080
 ## CSV 批量导入导出
 
 管理员可通过 Python 门面和 HTTP 接口批量导入/导出 15 个基础数据集：学院、专业、班级、人员、账号、辅导员、教师、学生、课程、先修关系、学期、教室、教学班、教学班教师和排课。详细列定义与导入顺序见 [docs/csv-import-export.md](docs/csv-import-export.md)。
+
+前端入口：管理员登录后打开“管理中心 → 数据交换 → CSV 导入导出”。页面支持完整数据导出、空白模板下载、CSV 文件上传导入、粘贴文本导入、`skip_existing` / `fail_existing` 重复处理和逐行错误表格。文件上传走 `POST /api/csv/import/{dataset}`，完整导出走 `admin.export_csv`，模板下载走 `GET /api/csv/export/{dataset}?template=1`，粘贴导入走 `admin.import_csv`。
 
 Python 门面：
 

@@ -72,6 +72,128 @@ export class ApiClient {
     return this.get("/api/routes", { timeoutMs: 8000 });
   }
 
+  /**
+   * Download a CSV through the direct file endpoint. The response body is raw
+   * UTF-8 CSV (with BOM), not the JSON facade envelope.
+   */
+  async csvDownload(dataset, { template = false, timeoutMs = 30000 } = {}) {
+    const operation = `GET /api/csv/export/${dataset}`;
+    const token = this.session.token;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(
+        `${this.baseUrl}/api/csv/export/${encodeURIComponent(dataset)}${template ? "?template=1" : ""}`,
+        {
+          method: "GET",
+          headers: {
+            Accept: "text/csv",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          cache: "no-store",
+          signal: controller.signal,
+        },
+      );
+      const contentType = (response.headers.get("content-type") || "").toLowerCase();
+      if (!response.ok) {
+        await this.#parseResponse(response, operation);
+        throw new ApiError({ message: "CSV 下载失败", status: response.status, code: "INVALID_RESPONSE", kind: "invalid_response", operation });
+      }
+      if (contentType.includes("json")) {
+        await this.#parseResponse(response, operation);
+        throw new ApiError({ message: "CSV 接口返回了非 CSV 内容", status: response.status, code: "INVALID_RESPONSE", kind: "invalid_response", operation });
+      }
+      let content = await response.text();
+      if (!content.startsWith("\uFEFF")) content = `\uFEFF${content}`;
+      let fileName = `${dataset}.csv`;
+      const disposition = response.headers.get("content-disposition") || "";
+      const utf8Name = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(disposition);
+      const plainName = /filename\s*=\s*"?([^";]+)"?/i.exec(disposition);
+      if (utf8Name) {
+        try {
+          fileName = decodeURIComponent(utf8Name[1].trim());
+        } catch {
+          // Keep the safe fallback filename if the header is malformed.
+        }
+      } else if (plainName) {
+        fileName = plainName[1].trim();
+      }
+      return { content, fileName };
+    } catch (error) {
+      if (error instanceof ApiError) {
+        this.#notifyFailure(error);
+        throw error;
+      }
+      if (error?.name === "AbortError") {
+        const timeoutError = new ApiError({ message: "请求超时", code: "TIMEOUT", kind: "timeout", operation });
+        this.#notifyFailure(timeoutError);
+        throw timeoutError;
+      }
+      const networkError = new ApiError({
+        message: "无法连接后端服务",
+        code: "NETWORK_ERROR",
+        kind: "network",
+        operation,
+        cause: error,
+      });
+      this.#notifyFailure(networkError);
+      throw networkError;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Upload raw CSV text through POST /api/csv/import/{dataset}. The gateway
+   * returns the same JSON envelope as the admin.import_csv facade method.
+   */
+  async csvUpload(dataset, content, { mode = "skip_existing", timeoutMs = this.timeoutMs } = {}) {
+    const operation = `POST /api/csv/import/${dataset}`;
+    const token = this.session.token;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(
+        `${this.baseUrl}/api/csv/import/${encodeURIComponent(dataset)}?mode=${encodeURIComponent(mode)}`,
+        {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "text/csv; charset=utf-8",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: String(content ?? ""),
+          signal: controller.signal,
+        },
+      );
+      const data = await this.#parseResponse(response, operation);
+      this.cache.clear();
+      events.emit(EVENTS.DATA_INVALIDATED, { facade: "admin", method: "import_csv" });
+      return data;
+    } catch (error) {
+      if (error instanceof ApiError) {
+        this.#notifyFailure(error);
+        throw error;
+      }
+      if (error?.name === "AbortError") {
+        const timeoutError = new ApiError({ message: "请求超时", code: "TIMEOUT", kind: "timeout", operation });
+        this.#notifyFailure(timeoutError);
+        throw timeoutError;
+      }
+      const networkError = new ApiError({
+        message: "无法连接后端服务",
+        code: "NETWORK_ERROR",
+        kind: "network",
+        operation,
+        cause: error,
+      });
+      this.#notifyFailure(networkError);
+      throw networkError;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /** Execute a query-like POST and reuse a short-lived in-memory result. */
   async read(facade, method, payload = {}, { ttlMs = 15000, force = false } = {}) {
     const key = this.cache.keyOf(facade, method, payload);
@@ -154,7 +276,7 @@ export class ApiClient {
   }
 
   #isReadOperation(method) {
-    return /^(list_|get_|current_|profile$|affiliation$|timetable$|available_|selected_|grades$|roster$|grade_statistics$|class_grade_statistics$|class_report$|warning_students$|scholarship_candidates$|health$|recovery_state$|export_report$)/.test(
+    return /^(list_|get_|current_|profile$|affiliation$|timetable$|available_|selected_|grades$|roster$|grade_statistics$|class_grade_statistics$|class_report$|warning_students$|scholarship_candidates$|health$|recovery_state$|export_report$|export_csv$)/.test(
       method,
     );
   }

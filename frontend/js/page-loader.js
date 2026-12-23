@@ -37,6 +37,7 @@ const loaders = {
   "admin-roles": () => import("./pages/admin/roles.js"),
   "admin-grade-changes": () => import("./pages/admin/grade-changes.js"),
   "admin-audit": () => import("./pages/admin/audit.js"),
+  "admin-csv-transfer": () => import("./pages/admin/csv-transfer.js"),
   "reporting-overview": () => import("./pages/reporting/overview.js"),
   "reporting-enrollment": () => import("./pages/reporting/enrollment.js"),
   "reporting-saturation": () => import("./pages/reporting/saturation.js"),
