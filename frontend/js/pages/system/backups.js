@@ -94,7 +94,10 @@ function openRestoreResult(result) {
 export async function render(ctx) {
   const { app } = ctx;
   const api = desktopApi();
-  let desktopAvailable = Boolean(api?.get_desktop_state);
+  // Only the unified build owns an embedded WKGDB process that can be
+  // stopped/restarted from the maintenance panel. The frontend-only bridge
+  // intentionally has get_desktop_state but no stop/start database methods.
+  let desktopAvailable = app.config.mode === "combined" && Boolean(api?.stop_database && api?.start_database && api?.get_desktop_state);
   let desktopState = { maintenance: false, database_running: null };
   let backups = [];
   let loading = false;

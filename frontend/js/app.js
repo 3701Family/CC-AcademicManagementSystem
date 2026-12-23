@@ -192,7 +192,8 @@ class AcademicApp {
         return;
       }
     }
-    if (!window.location.hash || window.location.hash === "#" || window.location.hash === "#/") {
+    const bootTarget = this.router.match();
+    if (!window.location.hash || window.location.hash === "#" || window.location.hash === "#/" || bootTarget?.name === "service") {
       this.router.replace(this.guard.defaultRouteName(this.session));
     }
     await this.handleRoute(this.router.match(), { initial: true });
