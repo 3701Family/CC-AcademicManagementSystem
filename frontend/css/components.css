@@ -1345,7 +1345,7 @@
 /* Toasts */
 .toast-root {
   position: fixed;
-  top: 18px;
+  top: calc(var(--topbar-height) + 14px);
   right: 18px;
   z-index: 300;
   display: flex;
@@ -2073,7 +2073,7 @@
   }
 
   .toast-root {
-    top: 10px;
+    top: calc(var(--topbar-height) + 8px);
     right: 10px;
   }
 }
