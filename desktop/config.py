@@ -6,6 +6,7 @@ import json
 import os
 import secrets
 import sys
+import tempfile
 import threading
 from copy import deepcopy
 from pathlib import Path
@@ -33,6 +34,69 @@ def app_data_dir(product: str = APP_NAME) -> Path:
     local_app_data = os.environ.get("LOCALAPPDATA")
     base = Path(local_app_data) if local_app_data else Path.home() / "AppData" / "Local"
     return base / product
+
+
+def resolve_app_data_dir(product: str = APP_NAME) -> Path:
+    """Return the first writable data directory, with deterministic fallbacks.
+
+    Some Windows accounts restrict writes below LocalAppData (for example a
+    locked-down Administrator profile). Logging and configuration must not fail
+    just because the preferred directory is unavailable. We probe candidates
+    with a real write test rather than relying only on directory existence.
+    """
+    candidates: list[Path] = []
+
+    def add(candidate: Path | None) -> None:
+        if candidate is None:
+            return
+        try:
+            normalized = Path(candidate).expanduser().resolve()
+        except (OSError, RuntimeError):
+            return
+        if normalized not in candidates:
+            candidates.append(normalized)
+
+    override = os.environ.get("ACADEMIC_APP_DATA_DIR", "").strip()
+    if override:
+        add(Path(override))
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if local_app_data:
+        add(Path(local_app_data) / product)
+    try:
+        add(Path.home() / "AppData" / "Local" / product)
+    except RuntimeError:
+        pass
+    if getattr(sys, "frozen", False):
+        try:
+            add(Path(sys.executable).resolve().parent / "data")
+        except OSError:
+            pass
+    try:
+        add(Path(tempfile.gettempdir()) / product)
+    except (OSError, RuntimeError):
+        pass
+    public_dir = os.environ.get("PUBLIC")
+    if public_dir:
+        add(Path(public_dir) / "Documents" / product)
+    program_data = os.environ.get("PROGRAMDATA")
+    if program_data:
+        add(Path(program_data) / product)
+    try:
+        add(Path.cwd() / f"{product}-data")
+    except OSError:
+        pass
+
+    failures: list[str] = []
+    for candidate in candidates:
+        try:
+            candidate.mkdir(parents=True, exist_ok=True)
+            probe = candidate / f".write-test-{os.getpid()}-{threading.get_ident()}"
+            probe.write_text("ok", encoding="utf-8")
+            probe.unlink()
+            return candidate
+        except OSError as error:
+            failures.append(f"{candidate}: {error}")
+    raise RuntimeError("找不到可写的数据目录：" + "；".join(failures))
 
 
 def _new_secret() -> str:

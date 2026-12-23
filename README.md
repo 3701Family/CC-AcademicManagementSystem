@@ -50,6 +50,8 @@ python -m scripts.build_desktop
 
 采用 onedir 而不是 onefile：启动无需把程序自解压到系统临时目录，避免部分受限环境下 `Could not create temporary directory!` 或 pythonnet 的 .NET 程序集从受限路径加载失败。每个桌面程序同时包含 `_internal/vendor/wkgdb-bundle.zip`（前端独立版除外）；首次启动时把其中完整的 `wkgdb-server.exe` + `_internal` 原样解压到用户数据目录的 `wkgdb-runtime/`，之后由内嵌 WKGDB 生命周期管理器启动、停止和备份。
 
+如果默认的用户数据目录不可写（例如受限的 `Administrator` 配置文件导致 `%LOCALAPPDATA%\AcademicManagementSystem` 无法创建），桌面程序会自动探测并回退到可写位置：exe 同目录的 `data\`、临时目录、公共文档等。实际使用的数据目录会写入运行日志的 `application data directory` 行，错误弹窗也会显示真实日志路径；回退到 exe 同目录的 `data\` 时，请保留该文件夹以保存配置和数据库。
+
 ### 一体化桌面版（推荐给单机用户）
 
 1. 双击 `build/AcademicManagementSystem/AcademicManagementSystem.exe`（需要 Windows 10/11 自带的 Microsoft Edge WebView2 Runtime）。
