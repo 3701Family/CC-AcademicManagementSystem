@@ -36,8 +36,8 @@ CLEANUP_WHITELIST = frozenset(CLEANUP_TARGETS)
 CLEANUP_STATUS_FILTER = {
     "idempotency_record": None,
     "export_task": ("completed", "failed", "cancelled"),
-    "registration_request": ("approved", "rejected"),
-    "role_request": ("approved", "rejected"),
+    "registration_request": ("pending", "rejected"),
+    "role_request": ("pending", "rejected"),
 }
 
 DEFAULT_RULE_THRESHOLDS = {

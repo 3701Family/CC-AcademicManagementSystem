@@ -11,11 +11,13 @@ from academic_backend.application.counselor.service import CounselorService
 from academic_backend.application.reporting.service import ReportingService
 from academic_backend.application.reporting.thresholds import RuleThresholdProvider
 from academic_backend.application.student.service import StudentService
+from academic_backend.application.system.service import SystemService
 from academic_backend.application.teacher.service import TeacherService
 from academic_backend.bootstrap import DatabaseInitializer
 from academic_backend.config.logging import configure_logging
 from academic_backend.config.settings import AppConfig
 from academic_backend.infrastructure.audit import AuditService
+from academic_backend.infrastructure.backup import BackupService
 from academic_backend.infrastructure.db_adapter.client import DbHealth, WkgDbClient
 from academic_backend.infrastructure.security.password import PasswordHasher
 from academic_backend.infrastructure.security.session import AuthSessionStore
@@ -25,7 +27,9 @@ from academic_backend.interfaces.facade.auth import AuthFacade
 from academic_backend.interfaces.facade.counselor import CounselorFacade
 from academic_backend.interfaces.facade.reporting import ReportingFacade
 from academic_backend.interfaces.facade.student import StudentFacade
+from academic_backend.interfaces.facade.system import SystemFacade
 from academic_backend.interfaces.facade.teacher import TeacherFacade
+from academic_backend.interfaces.errors import AppError
 
 
 class AcademicBackend:
@@ -78,6 +82,21 @@ class AcademicBackend:
         self._counselor_service = CounselorService(
             self._uow, self._auth_service, self.config, self._thresholds
         )
+        self._backup_service = BackupService(
+            source_data_dir=self.config.database_data_dir,
+            backup_dir=self.config.backup_dir,
+            database_reachable=self._database_reachable,
+        )
+        self._system_service = SystemService(
+            uow_factory=self._uow,
+            auth_service=self._auth_service,
+            audit_service=self._audit,
+            config=self.config,
+            session_store=self._sessions,
+            threshold_provider=self._thresholds,
+            backup_service=self._backup_service,
+            db=self._db,
+        )
         self.auth = AuthFacade(self._auth_service)
         self.admin = AdminFacade(
             self._admin_service,
@@ -89,6 +108,7 @@ class AcademicBackend:
         self.teacher = TeacherFacade(self._teacher_service)
         self.counselor = CounselorFacade(self._counselor_service)
         self.reporting = ReportingFacade(self._reporting_service)
+        self.system = SystemFacade(self._system_service)
 
     def initialize_database(
         self,
@@ -105,6 +125,13 @@ class AcademicBackend:
 
     def health(self) -> DbHealth:
         return self._db.health()
+
+    def _database_reachable(self) -> bool:
+        try:
+            self._db.health()
+            return True
+        except AppError:
+            return False
 
     def close(self) -> None:
         self._db.close()

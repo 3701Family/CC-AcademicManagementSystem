@@ -97,7 +97,7 @@ class AuthService:
         if failure_reason is not None or account_id is None:
             raise AuthenticationError("用户名或密码错误")
 
-        session = self._sessions.create(account_id, username)
+        session = self._sessions.create(account_id, username, roles)
         return LoginResult(
             session_token=session.token,
             account_id=account_id,

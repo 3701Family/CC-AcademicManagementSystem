@@ -15,6 +15,7 @@ class AuthSession:
     token: str
     account_id: int
     username: str
+    roles: tuple[str, ...]
     created_at: datetime
     expires_at: datetime
 
@@ -27,12 +28,15 @@ class AuthSessionStore:
         self._sessions: dict[str, AuthSession] = {}
         self._lock = threading.RLock()
 
-    def create(self, account_id: int, username: str) -> AuthSession:
+    def create(
+        self, account_id: int, username: str, roles: tuple[str, ...] = ()
+    ) -> AuthSession:
         now = datetime.now(timezone.utc)
         session = AuthSession(
             token=f"ab_{secrets.token_urlsafe(48)}",
             account_id=account_id,
             username=username,
+            roles=tuple(roles),
             created_at=now,
             expires_at=now + self._ttl,
         )
