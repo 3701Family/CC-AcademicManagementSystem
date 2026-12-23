@@ -4,7 +4,8 @@
 path carrying restrictive/remote-origin ACLs (observed on DSH workspace paths
 and on Mark-of-the-Web archives). The packaged pywebview exe still behaves
 normally for users who unpack to a normal folder, but copying the tiny runtime
-assembly to the current user's LOCALAPPDATA makes startup robust everywhere.
+assembly to the resolved writable application data directory makes startup
+robust everywhere.
 """
 
 from __future__ import annotations
@@ -17,7 +18,15 @@ from pathlib import Path
 _LOGGER = logging.getLogger("desktop.clr")
 
 
-def prepare_pythonnet_runtime() -> None:
+def _runtime_base(app_data: Path | None) -> Path:
+    if app_data is not None:
+        return Path(app_data)
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    base = Path(local_app_data) if local_app_data else Path(__file__).resolve().parents[1] / "runtime"
+    return base / "AcademicManagementSystem"
+
+
+def prepare_pythonnet_runtime(app_data: Path | None = None) -> None:
     if os.name != "nt":
         return
     try:
@@ -40,9 +49,7 @@ def prepare_pythonnet_runtime() -> None:
                 _LOGGER.info("pythonnet runtime redirected to prepared directory %s", override_runtime)
                 return
             _LOGGER.warning("ACADEMIC_PYTHONNET_RUNTIME_DIR does not contain Python.Runtime.dll: %s", override_runtime)
-        local_app_data = os.environ.get("LOCALAPPDATA")
-        base = Path(local_app_data) if local_app_data else Path(__file__).resolve().parents[1] / "runtime"
-        package_dir = base / "AcademicManagementSystem" / "runtime" / "pythonnet"
+        package_dir = _runtime_base(app_data) / "runtime" / "pythonnet"
         target_runtime = package_dir / "runtime"
         target_runtime.mkdir(parents=True, exist_ok=True)
         (target_runtime / "Python.Runtime.dll").write_bytes(source_dll.read_bytes())
@@ -63,7 +70,7 @@ def _copy_tree_files(source: Path, target: Path) -> None:
         destination.write_bytes(item.read_bytes())
 
 
-def prepare_webview_runtime() -> None:
+def prepare_webview_runtime(app_data: Path | None = None) -> None:
     """Load WebView2 interop assemblies and JS assets from an ACL-normal copy."""
     if os.name != "nt":
         return
@@ -72,7 +79,7 @@ def prepare_webview_runtime() -> None:
         import webview.util as webview_util
 
         source = Path(webview.__file__).resolve().parent
-        base = Path(os.environ.get("LOCALAPPDATA") or Path(__file__).resolve().parents[1] / "runtime") / "AcademicManagementSystem" / "runtime" / "webview-shadow"
+        base = _runtime_base(app_data) / "runtime" / "webview-shadow"
         override = os.environ.get("ACADEMIC_WEBVIEW_RUNTIME_DIR", "").strip()
         if override:
             candidate = Path(override).expanduser().resolve()

@@ -38,8 +38,8 @@ def run_window(
     app_data: Path,
 ) -> None:
     """Create the pywebview window, persist geometry, and run the GUI loop."""
-    prepare_pythonnet_runtime()
-    prepare_webview_runtime()
+    prepare_pythonnet_runtime(app_data)
+    prepare_webview_runtime(app_data)
     import webview
 
     geometry = store.get("window", {}) or {}

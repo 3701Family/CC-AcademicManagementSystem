@@ -9,6 +9,7 @@ import secrets
 import signal
 import sys
 import time
+import traceback
 from pathlib import Path
 
 if __package__ in {None, ""}:
@@ -16,7 +17,7 @@ if __package__ in {None, ""}:
 
 from desktop import APP_TITLE, APP_VERSION
 from desktop.backend_runtime import BackendRuntime
-from desktop.config import ConfigStore, app_data_dir, backend_defaults, resource_path
+from desktop.config import ConfigStore, backend_defaults, resolve_app_data_dir, resource_path
 from desktop.logging_setup import setup_logging
 
 
@@ -44,12 +45,15 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
-    app_data = app_data_dir("AcademicBackend")
-    log_path = app_data / "logs" / "backend.log"
-    setup_logging(log_path, console_stream=True)
+    app_data: Path | None = None
+    log_path: Path | None = None
     logger = logging.getLogger("desktop.backend_main")
     runtime: BackendRuntime | None = None
     try:
+        app_data = resolve_app_data_dir("AcademicBackend")
+        log_path = app_data / "logs" / "backend.log"
+        setup_logging(log_path, console_stream=True)
+        logger.info("application data directory: %s", app_data)
         # CTRL+C normally raises KeyboardInterrupt, while CTRL+BREAK and a
         # SIGHUP-like termination would otherwise skip the finally block and
         # leave the embedded WKGDB child running. Convert them so shutdown
@@ -122,7 +126,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     except Exception as error:
         logger.exception("standalone backend fatal error")
-        print(f"独立后端服务启动或运行失败：{error}\n详细日志：{log_path}", flush=True)
+        if log_path and log_path.parent.is_dir():
+            print(f"独立后端服务启动或运行失败：{error}\n详细日志：{log_path}", flush=True)
+        else:
+            print(f"独立后端服务启动或运行失败：{error}\n日志目录尚未初始化。\n{traceback.format_exc(limit=10)}", flush=True)
         return 1
     finally:
         if runtime is not None:
