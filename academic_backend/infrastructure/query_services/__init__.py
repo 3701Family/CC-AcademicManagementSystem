@@ -2,5 +2,8 @@
 
 from academic_backend.infrastructure.query_services.base import BaseQueryService
 from academic_backend.infrastructure.query_services.identity_queries import IdentityQueryService
+from academic_backend.infrastructure.query_services.organization_queries import (
+    OrganizationQueryService,
+)
 
-__all__ = ["BaseQueryService", "IdentityQueryService"]
+__all__ = ["BaseQueryService", "IdentityQueryService", "OrganizationQueryService"]

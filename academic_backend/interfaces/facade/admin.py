@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from academic_backend.application.admin.organization_service import OrganizationAdminService
 from academic_backend.application.admin.service import AdminService
 from academic_backend.interfaces.dto.common import OperationResult, PageResult
 from academic_backend.interfaces.dto.identity import (
@@ -28,11 +29,40 @@ from academic_backend.interfaces.dto.identity import (
     RoleRequestReviewRequest,
     UpdatePersonRequest,
 )
+from academic_backend.interfaces.dto.organization import (
+    AssignCounselorRequest,
+    ChangeStudentClassRequest,
+    ClassGroupDTO,
+    ClassQueryRequest,
+    CollegeDTO,
+    CollegeQueryRequest,
+    CounselorAssignmentDTO,
+    CounselorDTO,
+    CounselorQueryRequest,
+    CreateClassRequest,
+    CreateCollegeRequest,
+    CreateCounselorRequest,
+    CreateMajorRequest,
+    CreateStudentRequest,
+    CreateTeacherRequest,
+    MajorDTO,
+    MajorQueryRequest,
+    StudentClassMembershipDTO,
+    StudentDTO,
+    StudentProfileDTO,
+    StudentQueryRequest,
+    TeacherDTO,
+    TeacherQueryRequest,
+    UpdateStudentStatusRequest,
+)
 
 
 class AdminFacade:
-    def __init__(self, service: AdminService) -> None:
+    def __init__(
+        self, service: AdminService, organization_service: OrganizationAdminService
+    ) -> None:
         self._service = service
+        self._organization = organization_service
 
     # ---------------------------------------------------------------- persons
     def create_person(self, token: str, request: CreatePersonRequest) -> OperationResult:
@@ -111,3 +141,74 @@ class AdminFacade:
     # ---------------------------------------------------------------- audit
     def list_audit(self, token: str, request: AuditQueryRequest) -> PageResult[AuditLogDTO]:
         return self._service.list_audit(token, request)
+
+    # ----------------------------------------------------------- organization
+    def create_college(self, token: str, request: CreateCollegeRequest) -> OperationResult:
+        return self._organization.create_college(token, request)
+
+    def list_colleges(self, token: str, request: CollegeQueryRequest) -> PageResult[CollegeDTO]:
+        return self._organization.list_colleges(token, request)
+
+    def create_major(self, token: str, request: CreateMajorRequest) -> OperationResult:
+        return self._organization.create_major(token, request)
+
+    def list_majors(self, token: str, request: MajorQueryRequest) -> PageResult[MajorDTO]:
+        return self._organization.list_majors(token, request)
+
+    def create_class(self, token: str, request: CreateClassRequest) -> OperationResult:
+        return self._organization.create_class(token, request)
+
+    def list_classes(self, token: str, request: ClassQueryRequest) -> PageResult[ClassGroupDTO]:
+        return self._organization.list_classes(token, request)
+
+    def get_class(self, token: str, class_id: int) -> ClassGroupDTO:
+        return self._organization.get_class(token, class_id)
+
+    def create_student(self, token: str, request: CreateStudentRequest) -> OperationResult:
+        return self._organization.create_student(token, request)
+
+    def list_students(self, token: str, request: StudentQueryRequest) -> PageResult[StudentDTO]:
+        return self._organization.list_students(token, request)
+
+    def get_student(self, token: str, student_id: int) -> StudentDTO:
+        return self._organization.get_student(token, student_id)
+
+    def get_student_profile(self, token: str, student_id: int) -> StudentProfileDTO:
+        return self._organization.get_student_profile(token, student_id)
+
+    def update_student_status(
+        self, token: str, request: UpdateStudentStatusRequest
+    ) -> OperationResult:
+        return self._organization.update_student_status(token, request)
+
+    def change_student_class(
+        self, token: str, request: ChangeStudentClassRequest
+    ) -> OperationResult:
+        return self._organization.change_student_class(token, request)
+
+    def list_student_memberships(
+        self, token: str, student_id: int
+    ) -> list[StudentClassMembershipDTO]:
+        return self._organization.list_memberships(token, student_id)
+
+    def create_counselor(self, token: str, request: CreateCounselorRequest) -> OperationResult:
+        return self._organization.create_counselor(token, request)
+
+    def list_counselors(
+        self, token: str, request: CounselorQueryRequest
+    ) -> PageResult[CounselorDTO]:
+        return self._organization.list_counselors(token, request)
+
+    def assign_counselor(self, token: str, request: AssignCounselorRequest) -> OperationResult:
+        return self._organization.assign_counselor(token, request)
+
+    def list_counselor_assignments(
+        self, token: str, class_id: int
+    ) -> list[CounselorAssignmentDTO]:
+        return self._organization.list_assignments(token, class_id)
+
+    def create_teacher(self, token: str, request: CreateTeacherRequest) -> OperationResult:
+        return self._organization.create_teacher(token, request)
+
+    def list_teachers(self, token: str, request: TeacherQueryRequest) -> PageResult[TeacherDTO]:
+        return self._organization.list_teachers(token, request)
