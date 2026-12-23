@@ -3,6 +3,8 @@
 独立 HTTP 网关模块，只通过 `academic_backend` 的公开 Facade、DTO 和错误模型工作。
 它不修改后端业务代码，也不直接访问 WKGDB 或数据库文件。
 
+所有 Facade 方法清单与参数签名见 [../docs/api-reference.md](../docs/api-reference.md)。
+
 ## 启动
 
 先按后端 README 准备好 WKGDB、初始化数据库并配置 `ACADEMIC_*` 环境变量，然后启动：

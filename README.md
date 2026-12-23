@@ -2,6 +2,14 @@
 
 学业管理系统。当前仓库实现了 Python 后端；前端另行实现。
 
+## 文档
+
+- [文档索引](docs/README.md)
+- [HTTP API 与传输协议](docs/http-api.md)
+- [Python Facade / HTTP API 参考](docs/api-reference.md)
+- [WKGDB HTTP/JSON 通讯协议 v2](docs/Communication-Protocol-v2.md)
+- [学业管理系统后端架构](docs/学业管理系统后端架构.txt)
+
 ## 后端概览
 
 后端按《学业管理系统后端架构》组织为模块化单体：
@@ -106,7 +114,7 @@ backend.close()
 ## 独立 HTTP 网关
 
 `academic_http` 是独立于后端的传输模块，只调用公开 Facade、DTO 和错误模型，不修改业务代码。
-完整协议见 [academic_http/README.md](academic_http/README.md)。
+完整协议见 [docs/http-api.md](docs/http-api.md)，全部接口签名见 [docs/api-reference.md](docs/api-reference.md)。
 
 ```powershell
 $env:PYTHONPATH = (Get-Location).Path
