@@ -129,6 +129,14 @@ export function getMenu(session) {
               { label: "报表导出", route: "admin.reports.exports", icon: "download" },
             ],
           },
+          {
+            key: "admin-data-exchange",
+            label: "数据交换",
+            icon: "database",
+            items: [
+              { label: "CSV 导入导出", route: "admin.csv-transfer", icon: "file" },
+            ],
+          },
         ],
         session,
       ),
