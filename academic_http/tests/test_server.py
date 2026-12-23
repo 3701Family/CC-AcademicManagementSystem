@@ -44,6 +44,7 @@ class ServerTestCase(unittest.TestCase):
         raw: bytes | None = None,
         content_type: str = "application/json",
         port: int | None = None,
+        extra_headers: dict[str, str] | None = None,
     ):
         url = f"http://127.0.0.1:{port or self.port}{path}"
         if raw is not None:
@@ -57,6 +58,8 @@ class ServerTestCase(unittest.TestCase):
             headers["Content-Type"] = content_type
         if token:
             headers["Authorization"] = f"Bearer {token}"
+        if extra_headers:
+            headers.update(extra_headers)
         request = Request(url, data=data, headers=headers, method=method)
         try:
             with self.opener.open(request, timeout=5) as response:
@@ -197,6 +200,46 @@ class ServerTestCase(unittest.TestCase):
 
         status, _, _ = self.request("POST", "/api/routes", {})
         self.assertEqual(status, 405)
+
+    def test_loopback_cors_for_desktop_webview(self) -> None:
+        origin = "http://127.0.0.1:19090"
+        status, headers, _ = self.request(
+            "OPTIONS",
+            "/api/auth/login",
+            raw=b"",
+            extra_headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+        self.assertEqual(status, 204)
+        self.assertEqual(headers.get("Access-Control-Allow-Origin"), origin)
+        self.assertEqual(headers.get("Vary"), "Origin")
+        self.assertIn("POST", headers.get("Access-Control-Allow-Methods", ""))
+        self.assertIn("Content-Type", headers.get("Access-Control-Allow-Headers", ""))
+
+        status, headers, payload = self.request(
+            "POST",
+            "/api/auth/login",
+            {"username": "admin", "password": "secret"},
+            extra_headers={"Origin": origin},
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(headers.get("Access-Control-Allow-Origin"), origin)
+
+        status, headers, _ = self.request(
+            "OPTIONS",
+            "/api/auth/login",
+            raw=b"",
+            extra_headers={
+                "Origin": "https://example.invalid",
+                "Access-Control-Request-Method": "POST",
+            },
+        )
+        self.assertEqual(status, 405)
+        self.assertIsNone(headers.get("Access-Control-Allow-Origin"))
 
     def test_request_validation_errors(self) -> None:
         status, _, payload = self.request(
