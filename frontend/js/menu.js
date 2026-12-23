@@ -1,13 +1,14 @@
 import { routeByName } from "./routes.js";
 
-function available(item) {
-  return routeByName.has(item.route);
+function available(item, session) {
+  const route = routeByName.get(item.route);
+  return Boolean(route && session.canAccess(route));
 }
 
-function section(title, items = [], groups = []) {
-  const cleanItems = items.filter(available);
+function section(title, items = [], groups = [], session = null) {
+  const cleanItems = session ? items.filter((item) => available(item, session)) : items;
   const cleanGroups = groups
-    .map((group) => ({ ...group, items: group.items.filter(available) }))
+    .map((group) => ({ ...group, items: session ? group.items.filter((item) => available(item, session)) : group.items }))
     .filter((group) => group.items.length);
   return { title, items: cleanItems, groups: cleanGroups };
 }
@@ -22,7 +23,7 @@ export function getMenu(session) {
   const isAdmin = session.hasRole("admin") || session.hasPermission("admin.all");
   const role = (name) => session.hasRole(name);
 
-  sections.push(section("工作台", [{ label: "工作台", route: "dashboard", icon: "dashboard" }]));
+  sections.push(section("工作台", [{ label: "工作台", route: "dashboard", icon: "dashboard" }], [], session));
 
   if (role("student")) {
     sections.push(
@@ -32,7 +33,7 @@ export function getMenu(session) {
         { label: "我的课表", route: "student.timetable", icon: "calendar" },
         { label: "我的成绩", route: "student.grades", icon: "chart" },
         { label: "课程评价", route: "student.evaluation", icon: "edit" },
-      ]),
+      ], [], session),
     );
   }
 
@@ -41,7 +42,7 @@ export function getMenu(session) {
       section("教师服务", [
         { label: "我的教学班", route: "teacher.offerings", icon: "layers", activeFor: ["teacher.offerings", "teacher.offering"] },
         { label: "我的课表", route: "teacher.timetable", icon: "calendar" },
-      ]),
+      ], [], session),
     );
   }
 
@@ -49,11 +50,11 @@ export function getMenu(session) {
     sections.push(
       section("辅导员服务", [
         { label: "负责班级", route: "counselor.classes", icon: "users", activeFor: ["counselor.classes", "counselor.class"] },
-      ]),
+      ], [], session),
     );
   }
 
-  if (isAdmin) {
+  {
     sections.push(
       section(
         "管理中心",
@@ -129,6 +130,7 @@ export function getMenu(session) {
             ],
           },
         ],
+        session,
       ),
     );
   }
@@ -144,7 +146,7 @@ export function getMenu(session) {
         { label: "教室占用统计", route: "reporting.rooms", icon: "school" },
         { label: "Top N 课程", route: "reporting.top", icon: "trend-up" },
         { label: "导出任务", route: "reporting.exports", icon: "download" },
-      ]),
+      ], [], session),
     );
   }
 
@@ -167,7 +169,7 @@ export function getMenu(session) {
         { label: "数据清理", route: "system.cleanup", icon: "sliders" },
         { label: "导出任务", route: "system.exports", icon: "download" },
         { label: "清理批次", route: "system.cleanup-batches", icon: "list" },
-      ]),
+      ], [], session),
     );
   }
 
@@ -178,7 +180,7 @@ export function getMenu(session) {
   ) {
     personal.push({ label: "任务中心", route: "tasks", icon: "inbox" });
   }
-  sections.push(section("我的", personal));
+  sections.push(section("我的", personal, [], session));
 
   return sections.filter((item) => item.items.length || item.groups.length);
 }
