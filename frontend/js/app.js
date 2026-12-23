@@ -303,6 +303,10 @@ class AcademicApp {
     } catch {
       // Local logout must still work if the gateway disappears mid-request.
     }
+    await this.forceLocalLogin("已退出登录");
+  }
+
+  async forceLocalLogin(message = "") {
     closeAllOverlays("logout");
     this.clearLocalSession();
     this.taskCenter.close();
@@ -311,7 +315,7 @@ class AcademicApp {
     this.destroyShell();
     this.router.replace("login");
     await this.handleRoute(this.router.match(), { initial: true });
-    toast.success("已退出登录");
+    if (message) toast.success(message);
   }
 
   handleUnauthorized() {
