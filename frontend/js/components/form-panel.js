@@ -168,16 +168,22 @@ function collectValues(form, fields, initial) {
     }
     let clean = typeof value === "string" && field.trim !== false ? value.trim() : value;
     if (empty) {
-      if (field.sendEmpty) values[name] = "";
+      if (field.nullOnEmpty) values[name] = null;
+      else if (field.sendEmpty) values[name] = "";
       continue;
     }
-    if (field.type === "number" || field.type === "decimal") {
+    const numericType =
+      field.type === "number" ||
+      field.type === "decimal" ||
+      field.valueType === "number" ||
+      field.valueType === "decimal";
+    if (numericType) {
       const numeric = Number(clean);
       if (!Number.isFinite(numeric)) {
         errors[name] = `${field.label}必须是数字`;
         continue;
       }
-      if (field.type === "number" && !Number.isInteger(numeric)) {
+      if ((field.type === "number" || field.valueType === "number") && !Number.isInteger(numeric)) {
         errors[name] = `${field.label}必须是整数`;
         continue;
       }

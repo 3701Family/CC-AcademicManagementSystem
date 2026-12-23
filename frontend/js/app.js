@@ -399,7 +399,11 @@ class AcademicApp {
       onCleanup: (fn) => {
         if (typeof fn === "function") this.cleanups.push(fn);
       },
-      refresh: () => this.renderPage(matched, { restoreScroll: false }),
+      refresh: () => {
+        const top = this.stack.top;
+        const current = top ? this.router.match(this.router.build(top.name, top.params, top.query)) : matched;
+        return this.renderPage(current, { restoreScroll: false });
+      },
     };
   }
 
