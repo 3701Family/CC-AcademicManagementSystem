@@ -12,6 +12,7 @@ from academic_backend.bootstrap import DatabaseInitializer
 from academic_backend.config.settings import AppConfig
 from academic_backend.infrastructure.db_adapter import WkgDbClient
 from academic_backend.interfaces.errors import AppError
+from academic_wkgdb import EmbeddedWkgDb
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -47,7 +48,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "health":
             config.validate(require_credentials=False)
-            health = WkgDbClient(config).health()
+            db = WkgDbClient(config)
+            embedded = EmbeddedWkgDb(config)
+            try:
+                if config.auto_start_database and config.db_username and config.db_password:
+                    embedded.ensure_started()
+                health = db.health()
+            finally:
+                db.close()
+                embedded.stop()
             print(
                 json.dumps(
                     {
@@ -71,7 +80,9 @@ def main(argv: list[str] | None = None) -> int:
         admin_username = args.admin_username or os.environ.get("ACADEMIC_BOOTSTRAP_ADMIN")
         admin_password = args.admin_password or os.environ.get("ACADEMIC_BOOTSTRAP_ADMIN_PASSWORD")
         db = WkgDbClient(config)
+        embedded = EmbeddedWkgDb(config)
         try:
+            embedded.ensure_started()
             initializer = DatabaseInitializer(db)
             admin_account_id = initializer.initialize(
                 admin_username=admin_username,
@@ -80,6 +91,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         finally:
             db.close()
+            embedded.stop()
         print(
             json.dumps(
                 {

@@ -30,6 +30,7 @@ from academic_backend.interfaces.facade.student import StudentFacade
 from academic_backend.interfaces.facade.system import SystemFacade
 from academic_backend.interfaces.facade.teacher import TeacherFacade
 from academic_backend.interfaces.errors import AppError
+from academic_wkgdb import EmbeddedWkgDb
 
 
 class AcademicBackend:
@@ -111,6 +112,18 @@ class AcademicBackend:
         self.reporting = ReportingFacade(self._reporting_service)
         self.system = SystemFacade(self._system_service)
 
+        self._embedded_wkgdb = EmbeddedWkgDb(self.config)
+        try:
+            self._embedded_wkgdb.ensure_started()
+        except Exception:
+            self._db.close()
+            raise
+
+    @property
+    def embedded_database(self) -> EmbeddedWkgDb:
+        """内嵌 WKGDB 进程管理器，供本进程启动/停止实例使用。"""
+        return self._embedded_wkgdb
+
     def initialize_database(
         self,
         *,
@@ -135,7 +148,10 @@ class AcademicBackend:
             return False
 
     def close(self) -> None:
-        self._db.close()
+        try:
+            self._db.close()
+        finally:
+            self._embedded_wkgdb.stop()
 
     def __enter__(self) -> "AcademicBackend":
         return self

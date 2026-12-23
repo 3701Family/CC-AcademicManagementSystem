@@ -6,6 +6,10 @@
 - [Python Facade / HTTP API 参考](api-reference.md)：由当前代码公开 Facade 签名生成的完整接口索引。
 - [WKGDB HTTP/JSON 通讯协议 v2](Communication-Protocol-v2.md)：后端访问 WKGDB 的数据库协议依据。
 
+## 运行与部署
+
+- [内嵌 WKGDB 运行说明](embedded-wkgdb.md)：内嵌发布包、自动启动/停止、数据目录、bootstrap admin 与冷备流程。
+
 ## 架构
 
 - [学业管理系统后端架构](学业管理系统后端架构.txt)：项目分层、业务域、事务与运维设计。
