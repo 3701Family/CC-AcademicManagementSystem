@@ -55,6 +55,8 @@ python -m scripts.build_desktop
 
 对于 pythonnet 的 .NET Framework 程序集加载，桌面程序首次运行还会用探针进程确认实际可加载的位置；如果 exe 同目录的回退目录被系统策略拒绝，会自动尝试 `%PUBLIC%\Documents\AcademicManagementSystem`、`%TEMP%`、`%PROGRAMDATA%` 等位置。探测成功的运行时会缓存，后续启动直接使用。遇到启动失败时，`logs\desktop.log` 或错误弹窗会显示已尝试的位置。
 
+> **Windows 完整性标签提醒**：如果程序位于 DSH 等工作区目录内（例如 `D:\database\...`），该目录会继承 Windows 的 Low 完整性标签。此时即使文件权限正常，.NET Framework 也会把其中的 `Python.Runtime.dll` 识别为 Internet 来源并拒绝加载，报 `Failed to resolve Python.Runtime.Loader.Initialize`（底层为 `0x80131515` / `NotSupportedException`）。这不是数据目录权限问题，也不要只改目录 ACL：请把发布 zip 解压到工作区之外的普通目录（例如 `D:\AcademicManagementSystem-v1.0.2`）再运行。可用 `[System.Security.Policy.Zone]::CreateFromUrl('file:///D:/.../Python.Runtime.dll').SecurityZone` 核对，结果为 `Internet` 就属于此情况，复制到普通目录后应为 `MyComputer`。
+
 ### 一体化桌面版（推荐给单机用户）
 
 1. 双击 `build/AcademicManagementSystem/AcademicManagementSystem.exe`（需要 Windows 10/11 自带的 Microsoft Edge WebView2 Runtime）。
