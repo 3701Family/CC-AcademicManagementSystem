@@ -2,13 +2,14 @@ import { html, renderHtml } from "../core/dom.js";
 import { mapError } from "../core/error-mapper.js";
 import { openOverlay } from "../core/overlay.js";
 import { icon } from "./icon.js";
+import { enhanceSearchableSelects, searchableSelectHtml } from "./searchable-select.js";
 
 let formCounter = 0;
 
 function normalizeOptions(options = []) {
   return options.map((option) =>
     typeof option === "object" && option !== null
-      ? { value: String(option.value ?? ""), label: option.label ?? String(option.value ?? "") }
+      ? { value: String(option.value ?? ""), label: option.label ?? String(option.value ?? ""), keywords: String(option.keywords ?? option.searchText ?? "") }
       : { value: String(option), label: String(option) },
   );
 }
@@ -50,10 +51,35 @@ function renderField(field, formId, initial) {
   }
 
   if (field.type === "checkboxes") {
-    const selected = new Set((Array.isArray(value) ? value : []).map(String));
     const options = normalizeOptions(
       typeof field.options === "function" ? field.options() : field.options,
     );
+    if (field.searchable) {
+      return html`
+        <div class="field ${spanClass}">
+          <label for="${id}">${field.label}${requiredMark}</label>
+          ${searchableSelectHtml({
+            id,
+            name: field.name,
+            options,
+            value: Array.isArray(value) ? value : [],
+            placeholder: field.placeholder === false ? "请选择" : field.placeholder ?? "请选择",
+            searchPlaceholder: field.searchPlaceholder ?? `搜索${field.label}`,
+            multiple: true,
+            required: Boolean(field.required),
+            disabled: Boolean(field.disabled),
+            allowEmptyOption: false,
+            emptyText: field.emptyText ?? "无匹配选项",
+            noOptionsText: field.noOptionsText ?? "暂无可选项",
+            ariaLabel: field.label,
+            describedBy,
+          })}
+          ${field.help ? html`<div class="field-hint" id="${id}-help">${field.help}</div>` : ""}
+          <div class="field-error" data-error-for="${field.name}"></div>
+        </div>
+      `;
+    }
+    const selected = new Set((Array.isArray(value) ? value : []).map(String));
     return html`
       <fieldset class="field ${spanClass}" style="border:0; padding:0; margin:0" data-checkbox-group="${field.name}">
         <legend class="field-label">${field.label}${requiredMark}</legend>
@@ -80,14 +106,33 @@ function renderField(field, formId, initial) {
   if (field.type === "select") {
     const options = normalizeOptions(typeof field.options === "function" ? field.options() : field.options);
     const placeholder = field.placeholder ?? "请选择";
-    control = html`
-      <select class="select" id="${id}" name="${field.name}" aria-required="${field.required ? "true" : "false"}" ${disabled}>
-        ${field.placeholder === false ? "" : html`<option value="">${placeholder}</option>`}
-        ${options.map(
-          (option) => html`<option value="${option.value}" ${String(value) === option.value ? "selected" : ""}>${option.label}</option>`,
-        )}
-      </select>
-    `;
+    if (field.searchable) {
+      control = searchableSelectHtml({
+        id,
+        name: field.name,
+        options,
+        value,
+        placeholder,
+        searchPlaceholder: field.searchPlaceholder ?? `搜索${field.label}`,
+        multiple: false,
+        required: Boolean(field.required),
+        disabled: Boolean(field.disabled),
+        allowEmptyOption: field.placeholder !== false,
+        emptyText: field.emptyText ?? "无匹配选项",
+        noOptionsText: field.noOptionsText ?? "暂无可选项",
+        ariaLabel: field.label,
+        describedBy,
+      });
+    } else {
+      control = html`
+        <select class="select" id="${id}" name="${field.name}" aria-required="${field.required ? "true" : "false"}" ${disabled}>
+          ${field.placeholder === false ? "" : html`<option value="">${placeholder}</option>`}
+          ${options.map(
+            (option) => html`<option value="${option.value}" ${String(value) === option.value ? "selected" : ""}>${option.label}</option>`,
+          )}
+        </select>
+      `;
+    }
   } else if (field.type === "textarea") {
     control = html`
       <textarea class="textarea" id="${id}" name="${field.name}" rows="${field.rows ?? 3}" placeholder="${field.placeholder ?? ""}" ${disabled} aria-required="${field.required ? "true" : "false"}">${value ?? ""}</textarea>
@@ -223,10 +268,18 @@ function showFieldErrors(layer, form, errors) {
     if (text) text.textContent = message;
     for (const input of form.querySelectorAll(`[name="${CSS.escape(name)}"]`)) {
       input.classList.add("is-invalid");
+      input.closest("[data-searchable-select]")?.classList.add("is-invalid");
     }
+    form.querySelector(`[data-searchable-select][data-name="${CSS.escape(name)}"]`)?.classList.add("is-invalid");
   }
   const first = Object.keys(errors)[0];
-  first && form.querySelector(`[name="${CSS.escape(first)}"]`)?.focus();
+  if (first) {
+    const firstControl = form.querySelector(`[name="${CSS.escape(first)}"]`);
+    const searchTrigger =
+      firstControl?.closest("[data-searchable-select]")?.querySelector("[data-search-select-trigger]") ||
+      form.querySelector(`[data-searchable-select][data-name="${CSS.escape(first)}"] [data-search-select-trigger]`);
+    (searchTrigger || firstControl)?.focus();
+  }
 }
 
 /**
@@ -287,6 +340,7 @@ export function openFormDialog({
         }
       },
     });
+    enhanceSearchableSelects(overlay.layer);
     const form = overlay.layer.querySelector("form");
     const errorBanner = overlay.layer.querySelector("[data-form-error]");
     let submitting = false;

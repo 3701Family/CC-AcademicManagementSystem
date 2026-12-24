@@ -11,6 +11,7 @@ import { openDrawer } from "../../components/detail-drawer.js";
 import { confirmAction } from "../../components/confirm-dialog.js";
 import { tableSkeleton } from "../../components/skeleton.js";
 import { toast } from "../../components/toast.js";
+import { setSearchableSelectValues } from "../../components/searchable-select.js";
 import { fetchAllAdmin, filterPayload } from "../admin/admin-kit.js";
 import { revealLocalFile } from "../../core/desktop.js";
 
@@ -73,17 +74,18 @@ export function semesterFilter(reportCtx) {
     placeholder: reportCtx.semesterOptions.length ? "请选择学期" : "暂无可用学期",
     options: reportCtx.semesterOptions,
     required: true,
+    searchable: true,
   };
 }
 
 export function collegeFilter(reportCtx, extra = {}) {
   if (!reportCtx.colleges.length) return null;
-  return { name: "college_id", label: "学院", type: "select", valueType: "number", placeholder: "全部学院", options: reportCtx.colleges, ...extra };
+  return { name: "college_id", label: "学院", type: "select", valueType: "number", placeholder: "全部学院", options: reportCtx.colleges, searchable: true, ...extra };
 }
 
 export function teacherFilter(reportCtx) {
   if (!reportCtx.teachers.length) return null;
-  return { name: "teacher_id", label: "教师", type: "select", valueType: "number", placeholder: "全部教师", options: reportCtx.teachers };
+  return { name: "teacher_id", label: "教师", type: "select", valueType: "number", placeholder: "全部教师", options: reportCtx.teachers, searchable: true };
 }
 
 export function openReportRecord({ title, subtitle = "", fields = [], note = "" }) {
@@ -190,6 +192,7 @@ export async function renderReportPage(ctx, config) {
         const name = select.name;
         if (query[name] !== undefined) select.value = String(query[name]);
       });
+      setSearchableSelectValues(filterControl.form, query);
       filterControl.form.querySelectorAll('input[type="search"], input[name="building"]').forEach((input) => {
         input.value = query[input.name] ?? "";
       });

@@ -48,7 +48,7 @@ python -m scripts.build_desktop
 
 产物 `build/AcademicManagementSystem`、`build/AcademicFrontend`、`build/AcademicBackend`（onedir）。前端资源随 PyInstaller `datas` 复制到 `_internal/frontend`；只改 `frontend/` 不会更新已有 exe。发布包必须整文件夹分发（exe + `_internal`）。
 
-**本机验收提醒**：在 DSH 的 Low integrity 工作区（例如 `D:\database\...`）里直接运行 `.exe`，会在前端 JS 开始前就因 pythonnet 无法加载而失败。请把发布 zip 解压到工作区外的普通目录（如 `D:\AcademicManagementSystem-v1.1.0`）再运行；源码开发时浏览器模式不受这个问题影响。详见 §7。
+**本机验收提醒**：在 DSH 的 Low integrity 工作区（例如 `D:\database\...`）里直接运行 `.exe`，会在前端 JS 开始前就因 pythonnet 无法加载而失败。请把发布 zip 解压到工作区外的普通目录（如 `D:\AcademicManagementSystem-v1.1.1`）再运行；源码开发时浏览器模式不受这个问题影响。详见 §7。
 
 ## 2. 加一条页面 / 路由的标准流程
 
@@ -131,7 +131,7 @@ export async function render(ctx) {
     idKey: "example_id",
     filters: [
       { name: "keyword", label: "关键词", type: "search", placeholder: "名称 / 编码" },
-      { name: "major_id", label: "所属专业", type: "select", valueType: "number", options: majorOptions, placeholder: "全部" },
+      { name: "major_id", label: "所属专业", type: "select", valueType: "number", options: majorOptions, placeholder: "全部", searchable: true },
     ],
     columns: [
       { label: "名称", render: (row) => html`<span class="cell-main">${row.name}</span><span class="cell-sub mono">${row.code}</span>` },
@@ -147,7 +147,7 @@ export async function render(ctx) {
       title: "新建示例",
       fields: [
         textField("编码", "code"),
-        selectField("所属专业", "major_id", majorOptions, { valueType: "number", placeholder: "请选择专业" }),
+        selectField("所属专业", "major_id", majorOptions, { valueType: "number", placeholder: "请选择专业", searchable: true }),
       ],
       method: "create_example",
       successText: "创建成功",
@@ -231,6 +231,33 @@ export async function render(ctx) {
 - 修改主题色请改 CSS 变量（`tokens.css`/`themes.css`），图表配色自动更新；不要在 option 里硬编码浅色。
 - 空态也会插入 `icon()`；`empty` / `emptyTitle` / `emptyDescription` 仍走同一个 `renderEmpty` 模板。v1.1.0 修掉了空态图标被转义的问题，改这块时务必用无数据的真实页面（例如没有已发布成绩的学生工作台）验证 `.state-icon svg` 正常渲染且文本不含 `<svg`。
 
+<a id="searchable-select"></a>
+
+### 6.5 搜索式实体选择（v1.1.1，必须遵守）
+
+**凡是从已有数据中选院系、专业、班级（行政班）、课程、教学班、教师/人员、教室、学期、权限等可能有很多条的实体引用，一律用搜索式下拉。** 不要用原生 `<select>`、普通文本框让管理员手填名称/ID，也不要把大量实体摊成平铺 `checkboxes`。少量固定枚举（状态、性别、星期、评分、教学班类型、清理目标等）仍用原生 select。
+
+表单/筛选栏的写法：
+
+```js
+// 单选：selectField 的普通参数 + searchable:true
+selectField("所属学院", "college_id", collegeOptions, { valueType: "number", searchable: true, placeholder: "请选择学院" })
+
+// 已手写的字段对象
+{ name: "major_id", label: "所属专业", type: "select", valueType: "number", options: majorOptions, searchable: true }
+
+// 多选（仍是 checkboxes 的字符串数组语义）
+{ name: "offering_ids", label: "教学班（可多选）", type: "checkboxes", options: offeringOptions, searchable: true, required: true }
+```
+
+- `form-panel.js` 已自动为 `searchable:true` 的 select/checkboxes 渲染搜索式控件并调用 `enhanceSearchableSelects`；`filter-bar.js` 对带 searchable 的 select 同样处理。字段名、`valueType:"number"`、`required`、`validate`、`options` 的形状都不变。
+- `createFilterBar` 重置会清空搜索式控件；如果页面自己的 `onReset` 需要恢复默认（如报表当前学期），必须像 `report-kit.js` 那样再调用 `setSearchableSelectValues(form, query)`。不要只改原生 `select.value`。
+- 非弹窗/非筛选栏的工具栏（如 `schedules.js`、`offering-teachers.js` 的“选择教学班”）用 `searchableSelectHtml({ id, name:"offering_id", options, value, allowEmptyOption:false, extraClass:"search-select-inline" })` → 插完 HTML 后 `enhanceSearchableSelects(root)` → 监听 wrapper 的 `search-select-change`，用 `getSearchableSelectValue(wrapper)` 读取；不要再 `.value` 或监听原生 `change`。
+- 组件细节：隐藏 input（多选多个同名）保证 FormData 可用；搜索匹配 label + `keywords`，一次最多渲染 80 个匹配，超过提示继续输入；菜单挂 `document.body` 固定定位以躲开 modal 的 overflow；Escape 由 overlay 优先交给下拉菜单，不会一下关掉整个弹窗；`Tab`、↑↓、Enter 均可用。完整 API 见 [架构 §17.2](frontend-architecture.md#searchable-select-architecture)。
+- `fetchAdminOptions` 的 options 自动带 `keywords`（名称、编码等），无需为搜索另外准备映射。仍由 `fetchAllAdmin` 客户端读取（默认最多 10×200 条），不是后端远程分页搜索；数据规模超过该上限前要改成服务端搜索。
+- **教师所属学院是外键**：`teachers.js` 列表读 `college_name`（回退 `department` 仅兼容旧数据），新建表单提交 `college_id`、不再有 `department` 文本框，筛选也可用 `college_id`。不要在新代码里写 `department` 自由文本；CSV 的新列是 `college_code`。
+- 可用教室/整间预约：新后端的整间活动要求该时段没有任何 `pending/approved` 预约和教学排课（比“余座足够”更严格）；页面文案与提交错误要如实显示，不要在前端自行放宽或承诺整间一定可约。
+
 ## 7. 桌面桥与构建注意
 
 ### 7.1 新增桥方法
@@ -272,6 +299,7 @@ python -m unittest discover -s academic_http/tests -p "test_*.py" -v
 | `test_backend_exe.py` | 独立后端 exe 的 health、路由、CSV；不是前端 UI 测试。 |
 | `check_csv_ui.py` | 浏览器模式 Playwright：CSV 页面；需要开发网关 + 静态服务器。 |
 | `check_special_features_ui.py` | v1.1.0 浏览器模式 Playwright（外部开发脚本）：用 fresh 临时 DB + 本地 mock OpenAI 兼容服务，走管理员行政班课程分配、ZIP 批量导入、学生无成绩图表空态、三角色 AI 总结、学生预约→管理员批准→学生取消。需要本地源码后端、静态服务器；不是仓库内测试套件。 |
+| `check_searchable_selects_ui.py` | v1.1.1 外部 Playwright 走查：教师列表显示学院名、学院筛选搜索/选择/重置、新建教师通过搜索式人员/学院下拉提交 `college_id` 并回读 `college_name`、Escape 只关下拉不关弹窗、排课工具栏教学班搜索切换、报表筛选重置保留默认学期。 |
 | `test_doc_examples.py` | 从 `docs/csv-template-guide.md` 抽 15 个示例逐数据集调用真实后端；验证 15/15、20 行全部 created、error_rows=0，offerings 完整导出回导 skipped=1/errors=0。 |
 | `test_selector_gui.py` / `test_unlabeled_default_launch.py` | pythonnet runtime 选择/外部目录默认启动探索脚本，非正式测试套件。 |
 | `check_reporting.py`、`check_counselor.py`、`check_system.py`（历史） | 早期浏览器走查脚本；以当前代码为准，不保证仍可直接运行。 |
@@ -287,6 +315,7 @@ python -m unittest discover -s academic_http/tests -p "test_*.py" -v
 - v1.0.2 之前用 `ACADEMIC_*` 覆盖变量运行的旧 GUI 测试**不能算作默认启动验收**；这是已经犯过的错，不要再复述为“已验证”。
 - **v1.1.0（源码后端 + 浏览器模式）**：fresh 临时 app data 启动 `desktop.backend_main`，本地 mock AI 提供 `/v1/chat/completions`；真实 WKGDB。已走通：学生工作台空态 `.state-icon svg` 数量 1 且空态文本不含 `<svg`；学生/教师/辅导员三种 AI 总结均打开结果抽屉（3 次 mock 请求）；学生查询可用教室→整间活动预约待审核→管理员填备注批准（状态“已通过”）→学生取消（“已取消”）；管理员分配行政班课程新选课 1 人；CSV 页上传含 `colleges.csv` + `notes.txt` 的 ZIP，显示逐文件结果与 ignored 文件，并用 API 核对学院已创建。控制台 pageerror=0（四角色页面）。
 - **v1.1.0 打包版**：① 把 `build/` 三个目录复制到普通目录 `D:\AcademicManagementSystem-v1.1.0`；用打包的 `AcademicBackend.exe`（临时 `ACADEMIC_APP_DATA_DIR` + 本地 mock AI 环境）配合打包的 `_internal/frontend` 静态资源在浏览器模式重跑同一套端到端脚本，全部通过、四角色 pageerror=0（这一步用了 ACADEMIC_* 环境，只用于功能验收，不作为默认启动证据）。② 一体化 `AcademicManagementSystem.exe` 从该普通目录**未设置任何 `ACADEMIC_*` / `PYTHONNET_*` 覆盖**启动（仅临时设 `LOCALAPPDATA` 到隔离目录 `D:\AcademicManagementSystem-v1.1.0\clean-localappdata` 与 WebView2 remote-debugging 参数）：日志显示 `desktop.clr using bundled pythonnet runtime at D:\AcademicManagementSystem-v1.1.0\AcademicManagementSystem\_internal\pythonnet\runtime`；真实窗口「学业管理系统」出现；首次进入 `#/setup` 显示「初始化系统管理员」；CDP 读到 `app.config.version="1.1.0"`、`mode="combined"`，四个新页面 JS 模块均 HTTP 200，打包 routes 包含新路由；正常关窗后进程退出码 0。没有修改实际 `%LOCALAPPDATA%` 里的用户数据。
+- **v1.1.1（搜索式实体选择 + 教师学院外键，2026-12-25）**：源码后端 + 浏览器模式：fresh schema 3 数据；行政班课程分配改为在搜索式单选/多选控件中选择教学班（输入 `CS101` 后点击选项，Escape 只关下拉、不关弹窗）；教师管理显示「计算机科学与技术学院」，学院筛选搜索 `ZIPUI`→1 项、选 `计算机`→1 项并应用/重置；通过新建教师弹窗的搜索式人员/学院下拉提交 `college_id=1`，API 回读 `college_name`；排课页工具栏教学班下拉从原生 select 换成搜索式控件，切换到 02 班后 hash 更新为 `offering_id=2`；报表筛选 reset 后当前学期仍为 `1`。另验证过滤键盘 Enter 选择、空搜索式必填字段：wrapper 获得 `is-invalid`、焦点落到 trigger、错误文案「请填写关联人员」。四角色页面 pageerror=0。① 打包后端 + 打包 `_internal/frontend`：同一套特殊功能回归与搜索式选择走查全部通过。② 一体化 `AcademicManagementSystem.exe` 复制到 `D:\AcademicManagementSystem-v1.1.1`，以隔离 `LOCALAPPDATA`、**未设任何 `ACADEMIC_*` / `PYTHONNET_*`** 启动：bundled pythonnet 正常；窗口「学业管理系统」正常；`app.config.version="1.1.1"`；`searchable-select.js` 及新页面模块 HTTP 200；关闭退出码 0。
 
 <a id="acceptance-checklist"></a>
 
@@ -327,6 +356,7 @@ python -m unittest discover -s academic_http/tests -p "test_*.py" -v
 10. **独立前端导出/查看路径**：报表导出由后端生成，文件在后端主机；独立前端页面隐藏“打开所在文件夹”。跨机共享需要自己安排文件传输。
 11. **Excel 填写/模板**：模板只有表头（后端约定），没有示例行；语义指南在 `docs/csv-template-guide.md`，不能靠模板自解释。想改模板需同步后端导出格式、guide。CSV 导入只支持 UTF-8；Excel 另存 ANSI 会被前端 TextDecoder 拒绝。
 12. **页面样式重复/直接内联**：少量 inline style、重复 CSS 类、部分页面复制了相似逻辑（如导出、下载、筛选）。重构时以实际页面验证为准，切忌“统一改公共组件”未回归各角色。
+13. **搜索式下拉是客户端过滤，不是服务端搜索**：v1.1.1 的实体选项由 `fetchAllAdmin`（最多 10×200）一次读取，`searchable-select` 在前 80 个匹配内展示并提示继续输入；若实体数超过约 2000 或需要远程搜索，应先改成后端分页关键词查询。角色/小枚举（如账号角色、状态）仍保留原生控件，这不是遗漏。
 
 ## 9. 常见问题排查（前端）
 

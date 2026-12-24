@@ -11,7 +11,7 @@ async function showAssignments(ctx, classOptions) {
   const result = await openFormDialog({
     title: "查看班级带班关系",
     subtitle: "选择一个班级，查看它的现任与历史辅导员分配记录。",
-    fields: [selectField("班级", "class_id", classOptions, { placeholder: "请选择班级" })],
+    fields: [selectField("班级", "class_id", classOptions, { placeholder: "请选择班级", searchable: true })],
     initial: { class_id: classOptions[0]?.value ?? "" },
     submitText: "查看带班关系",
     submitIcon: "search",
@@ -67,7 +67,7 @@ export async function render(ctx) {
       title: `为 ${row.full_name || row.employee_no} 分配班级`,
       subtitle: "分配后该辅导员将可以查看对应班级的学生、成绩统计与预警名单。",
       fields: [
-        selectField("负责班级", "class_id", classOptions, { placeholder: "请选择班级" }),
+        selectField("负责班级", "class_id", classOptions, { placeholder: "请选择班级", searchable: true }),
         { name: "reason", label: "分配原因", type: "text", required: false, placeholder: "选填，例如 2026 级新生学业导师安排" },
         { name: "effective_date", label: "生效日期", type: "date", required: false, help: "留空表示按后端默认的当前日期生效。" },
       ],
@@ -118,7 +118,7 @@ export async function render(ctx) {
       title: "新建辅导员档案",
       subtitle: "从已有人员档案中选择人员并填写辅导员工号。",
       fields: [
-        selectField("关联人员", "person_id", personOptions, { valueType: "number", placeholder: "请选择人员" }),
+        selectField("关联人员", "person_id", personOptions, { valueType: "number", placeholder: "请选择人员", searchable: true }),
         textField("辅导员工号", "employee_no", { placeholder: "例如 C2012001" }),
         textField("职称", "title", { required: false, placeholder: "例如 讲师" }),
         { name: "hire_date", label: "入职日期", type: "date", required: false },

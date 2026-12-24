@@ -75,7 +75,7 @@ export async function render(ctx) {
       <div class="page-head-main">
         <span class="eyebrow">Classroom booking</span>
         <h1 class="page-title">教室预约</h1>
-        <p class="page-desc">在教学任务的空档中预约教室，用于按座位自习或整间活动。教学排课优先：新排课与已有预约冲突时，系统会自动取消冲突预约。</p>
+        <p class="page-desc">在教学任务的空档中预约教室，用于按座位自习或整间活动。教学排课优先：新排课与已有预约冲突时，系统会自动取消冲突预约。整间活动只能申请完全空闲的时段。</p>
       </div>
     </div>
     ${semester
@@ -83,7 +83,7 @@ export async function render(ctx) {
           <div class="callout">
             ${icon("info", 16)}
             <div>
-              当前学期：<strong>${semesterLabel(semester)}</strong>（${String(semester.start_date || "—").slice(0, 10)} 至 ${String(semester.end_date || "—").slice(0, 10)}）。可预约日期必须在学期范围内、前 30 周内且不早于今天；待审核和已通过的预约都会占用座位。
+              当前学期：<strong>${semesterLabel(semester)}</strong>（${String(semester.start_date || "—").slice(0, 10)} 至 ${String(semester.end_date || "—").slice(0, 10)}）。可预约日期必须在学期范围内、前 30 周内且不早于今天；待审核和已通过的预约都会占用座位。整间活动要求该时段没有任何进行中的预约，也没有教学任务。
             </div>
           </div>
         `
@@ -271,7 +271,7 @@ export async function render(ctx) {
           label: "整间活动（占用整间容量）",
           type: "checkbox",
           default: false,
-          help: "勾选后按教室总容量占用，并忽略下方填写的座位数。普通自习请不勾选并填写实际用座人数。",
+          help: "勾选后按教室总容量占用，并忽略下方填写的座位数。整间活动需要该时段完全空闲：不能有教学任务，也不能有任何待审核或已通过的预约（即使剩余座位还够）。普通自习请不勾选并填写实际用座人数。",
         },
         {
           name: "requested_seats",
@@ -287,7 +287,7 @@ export async function render(ctx) {
       intro: html`
         <div class="callout">
           ${icon("info", 16)}
-          <div>提交后进入待审核状态，管理员批准前也占用座位。教学任务优先；新排课与预约冲突时，该预约会被自动取消。</div>
+          <div>提交后进入待审核状态，管理员批准前也占用座位。教学任务优先；新排课与预约冲突时，该预约会被自动取消。若选择整间活动，只要该时段已有任何进行中的预约或教学任务，提交会被拒绝。</div>
         </div>
       `,
       submitText: "提交预约申请",

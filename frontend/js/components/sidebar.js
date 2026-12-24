@@ -78,7 +78,7 @@ export function createSidebar(app) {
   const element = document.createElement("aside");
   element.className = "sidebar";
   element.setAttribute("aria-label", "主导航");
-  const version = String(app?.config?.version || "1.1.0").replace(/^v/i, "");
+  const version = String(app?.config?.version || "1.1.1").replace(/^v/i, "");
   element.innerHTML = renderHtml(html`
     <div class="sidebar-brand">
       <span class="brand-mark">${icon("school", 20)}</span>

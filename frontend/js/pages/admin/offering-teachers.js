@@ -3,6 +3,7 @@ import { formatScore } from "../../core/formatter.js";
 import { icon } from "../../components/icon.js";
 import { renderDataTable } from "../../components/data-table.js";
 import { openFormDialog } from "../../components/form-panel.js";
+import { enhanceSearchableSelects, getSearchableSelectValue, searchableSelectHtml } from "../../components/searchable-select.js";
 import { statusBadge } from "../../components/status-badge.js";
 import { emptyState } from "../../components/empty-state.js";
 import { toast } from "../../components/toast.js";
@@ -42,9 +43,17 @@ export async function render(ctx) {
         <div class="grade-toolbar">
           <div class="flex items-center wrap gap-10" style="gap:10px">
             <label for="assignment-offering" class="field-label" style="margin:0">选择教学班</label>
-            <select class="select" id="assignment-offering" data-offering-select style="width:min(520px,70vw)">
-              ${offeringOptions.map((option) => html`<option value="${option.value}" ${Number(option.value) === Number(selectedId) ? "selected" : ""}>${option.label}</option>`)}
-            </select>
+            ${searchableSelectHtml({
+              id: "assignment-offering",
+              name: "offering_id",
+              options: offeringOptions,
+              value: selectedId ?? "",
+              placeholder: "搜索并选择教学班",
+              searchPlaceholder: "搜索课程、班号、学期或教学班编号",
+              allowEmptyOption: false,
+              ariaLabel: "选择教学班",
+              extraClass: "search-select-inline",
+            })}
           </div>
           <button class="btn btn-secondary btn-sm" type="button" data-assignments-refresh>${icon("refresh", 14)}刷新聘任</button>
         </div>
@@ -53,7 +62,8 @@ export async function render(ctx) {
       </div>
     </section>
   `);
-  const select = root.querySelector("[data-offering-select]");
+  enhanceSearchableSelects(root);
+  const select = root.querySelector('[data-searchable-select][data-name="offering_id"]');
   const host = root.querySelector("[data-assignment-host]");
   const summaryHost = root.querySelector("[data-offering-summary]");
   const selectedOffering = () => offeringItems.find((item) => Number(item.offering_id) === Number(selectedId));
@@ -106,8 +116,8 @@ export async function render(ctx) {
     }
   }
 
-  select.addEventListener("change", () => {
-    selectedId = Number(select.value);
+  select.addEventListener("search-select-change", () => {
+    selectedId = Number(getSearchableSelectValue(select) || 0);
     teachers = [];
     ctx.setQuery({ offering_id: String(selectedId) });
     load();
@@ -136,7 +146,7 @@ export async function render(ctx) {
       subtitle: `${offering?.course_name || ""} · ${offering?.section_no || ""} 班`,
       size: "wide",
       fields: [
-        selectField("教师", "teacher_id", teacherOptions, { valueType: "number", placeholder: "请选择教师", span: "all" }),
+        selectField("教师", "teacher_id", teacherOptions, { valueType: "number", placeholder: "请选择教师", searchable: true, span: "all" }),
         selectField("教学角色", "teaching_role", TEACHING_ROLES, { placeholder: false, default: "lecturer" }),
         { name: "workload_hours", label: "工作量（学时）", type: "decimal", required: true, min: 0, max: 1000, step: "0.5", default: 0 },
         { name: "make_primary", label: "设为该教学班的主讲教师", type: "checkbox", default: false, help: "设为教师讲后，教学班的主讲教师字段会同步更新；同一教师重复聘任会更新现有聘任信息。" },

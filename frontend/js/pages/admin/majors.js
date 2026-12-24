@@ -12,7 +12,7 @@ export async function render(ctx) {
     idKey: "major_id",
     filters: [
       { name: "keyword", label: "专业名称 / 编码", type: "search", placeholder: "输入专业名称或编码" },
-      { name: "college_id", label: "所属学院", type: "select", valueType: "number", placeholder: "全部学院", options: collegeOptions },
+      { name: "college_id", label: "所属学院", type: "select", valueType: "number", placeholder: "全部学院", options: collegeOptions, searchable: true },
       { name: "status", label: "状态", type: "select", placeholder: "全部状态", options: [{ value: "active", label: "正常" }, { value: "inactive", label: "停用" }] },
     ],
     columns: [
@@ -27,7 +27,7 @@ export async function render(ctx) {
       title: "新建专业",
       subtitle: "专业必须归属于一个已存在且状态正常的学院。",
       fields: [
-        selectField("所属学院", "college_id", collegeOptions, { valueType: "number", placeholder: "请选择学院" }),
+        selectField("所属学院", "college_id", collegeOptions, { valueType: "number", placeholder: "请选择学院", searchable: true }),
         textField("专业编码", "major_code", { placeholder: "例如 CS01" }),
         textField("专业名称", "major_name", { placeholder: "例如 计算机科学与技术" }),
         textField("授予学位", "degree", { required: false, placeholder: "例如 工学学士" }),

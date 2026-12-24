@@ -11,7 +11,7 @@
 - **服务端权威**：所有数据来自 HTTP facade；菜单/守卫/按钮只是 UX。真正的授权、业务规则、审计在后端服务中执行。
 - **离线自包含**：图表库从 `frontend/assets/vendor/echarts/echarts.min.js` 按需加载，不访问 CDN；其余 CSS/SVG 图标都内置。
 
-代码基线为 v1.1.0 的 `frontend/`（原交接文档写于 v1.0.2，已补充 AI 总结、教室预约、行政班课程分配与 ZIP 批量导入）。当前没有前端构建产物目录：`frontend/` 本身就是运行时资源。
+代码基线为 v1.1.1 的 `frontend/`（含 v1.1.0 的 AI 总结、教室预约、行政班课程分配、ZIP 批量导入，以及 v1.1.1 的教师学院外键与搜索式实体选择）。当前没有前端构建产物目录：`frontend/` 本身就是运行时资源。
 
 ## 2. 分层与依赖方向
 
@@ -71,7 +71,7 @@ window.__ACADEMIC_CONFIG__ = {
 | `desktop` | 桌面入口注入 `true` | 诊断/模式识别（`mode` 是主要依据） |
 | `bootstrapRequired` | 一体化首次初始化是否为真 | `app.boot()` 重定向 `#/setup` |
 | `preferences` | 主题/密度默认值（来自 Python `ConfigStore`） | `app.applyPreferences()`；之后由 localStorage 覆盖 |
-| `version` | `APP_VERSION`（桌面） | 可做诊断；v1.1.0 起侧栏底部读取此值，浏览器模式未注入时回退 `1.1.0` |
+| `version` | `APP_VERSION`（桌面） | 可做诊断；侧栏底部读取此值，浏览器模式未注入时回退 `1.1.1` |
 
 **注入不在 HTML 里写死**：`index.html` 固定引用 `js/config.js`，静态服务器拦截该路径并从 `config_provider` 实时生成，所以独立前端修改后端地址后不需要重新打包。
 
@@ -370,7 +370,7 @@ try {
 `components/form-panel.js` 的 `openFormDialog`：
 
 - 返回 Promise：成功时 resolve `onSubmit` 的返回值（过滤 `null`→null）；取消/关闭 resolve `null`。
-- `fields` 为元数据数组：`section`（标题分隔）、`text/email/tel/date/textarea/select/number/decimal/checkbox/checkboxes/hidden` 等；支持 `required`、`default`、`placeholder`、`min/max`、`step`、`options`（函数或数组）、`help`、`span:"all"`、`disabled`、`visible`、`nullOnEmpty`、`sendEmpty`、`trim`、`valueType`、`pattern`、`patternMessage`、`validate`、`requiredMessage`、`stringify`。
+- `fields` 为元数据数组：`section`（标题分隔）、`text/email/tel/date/textarea/select/number/decimal/checkbox/checkboxes/hidden` 等；支持 `required`、`default`、`placeholder`、`min/max`、`step`、`options`（函数或数组）、`help`、`span:"all"`、`disabled`、`visible`、`nullOnEmpty`、`sendEmpty`、`trim`、`valueType`、`pattern`、`patternMessage`、`validate`、`requiredMessage`、`stringify`。`select`/`checkboxes` 加 `searchable:true` 时走搜索式单选/多选（见 §17.2）；实体现选不要用裸 select 或平铺多选。
 - `collectValues(form, fields, initial)`：跳过 section/hidden/disabled/visible:false；checkbox 未选中不放入 values（除非 bool false？它直接 value 是 Boolean）；空值默认不发送（除 nullOnEmpty/sendEmpty）；数字/整数校验及 min/max；`pattern` 和自定义 `validate(clean,{raw,values,initial})`。表单使用 `novalidate`，由 JS 控校验。
 - 提交按钮默认带 `data-write`；`allowInMaintenance:true` 例外（只对已标记为维护时允许的自有操作使用）。`onSubmit` 拥有网络调用；抛错时表单保留、显示错误横幅，提交按钮恢复（同一次 `openFormDialog` 内可重试）。成功后 `overlay.close` 并 resolve 结果。
 - 字段错误位置 `[data-error-for="${name}"]`，首个错误自动 focus。
@@ -538,7 +538,7 @@ JS 侧通过 `globalThis.pywebview?.api`（`core/desktop.js` 的 `desktopApi()`�
 
 - 申请页：[frontend/js/pages/common/classroom-reservations.js](../../../frontend/js/pages/common/classroom-reservations.js)。三条路由 `student/teacher/counselor.classroom-reservations` 共用 component `classroom-reservations`；页面从 `ctx.route.facade` 取门面（`student`/`teacher`/`counselor`），后端仍会校验账号确实拥有该角色。
 - 申请页结构：当前学期 callout（无学期仍可看“我的预约”，但隐藏查询表单）；可用教室查询表单（日期、开始/结束节次 1–20、可选预计用座）→ `available_classrooms`；结果 DataTable 显示容量/已预约/剩余/教学占用，只有 `available` 行可“申请预约”；“我的预约”按状态筛选并分页，`pending/approved` 可取消。
-- 申请弹窗 `openFormDialog`：`purpose` 必填 ≤200；`whole_room` 勾选时前端传 `requested_seats=capacity` 并将 `whole_room:true`（整间与容量必须一致）；未勾选时 `requested_seats` 为必填正整数且 ≤ 容量。**每次打开弹窗生成一个** `createIdempotencyKey("classroom.reservation")`，同一弹窗重试复用该 key；成功后刷新“我的预约”和当前可用结果。
+- 申请弹窗 `openFormDialog`：`purpose` 必填 ≤200；`whole_room` 勾选时前端传 `requested_seats=capacity` 并将 `whole_room:true`（整间与容量必须一致）；未勾选时 `requested_seats` 为必填正整数且 ≤ 容量。后端对整间活动执行更严格的独占规则：时段内不能有任何教学任务，也不能有任何 `pending/approved` 预约（即使余座足够也会 `ConflictError`）；前端文案已说明，错误由表单展示。**每次打开弹窗生成一个** `createIdempotencyKey("classroom.reservation")`，同一弹窗重试复用该 key；成功后刷新“我的预约”和当前可用结果。
 - 取消用 `confirmAction({requireReason:true, reasonRequired:false})`，调用 `cancel_classroom_reservation`。当前学期由 `session.semester` 提供，缺失时可用 `admin.get_current_semester` 兜底（所有登录角色可读）。
 - 管理员审核页：[frontend/js/pages/admin/classroom-reservations.js](../../../frontend/js/pages/admin/classroom-reservations.js)，`renderAdminList`，`list_classroom_reservations`、`review_classroom_reservation(decision:"approved"|"rejected", remark?)`；按钮是行 action，handler 第二参数对象是 `{ctx,reload,getData,button}`（**不是** `api.reload`）；批准/驳回表单成功后必须 `await reload(true)`。行点击打开只读详情抽屉。
 - 教学优先：`admin.create_schedule` 的 `OperationResult.data.cancelled_reservations` 是自动取消数量；[schedules.js](../../../frontend/js/pages/admin/schedules.js) 在成功提示中显示“已自动取消 N 条冲突的教室预约”，无冲突时仍走 `toast.operation`。管理员排课冲突检查在后端；前端不要自行计算。
@@ -546,7 +546,7 @@ JS 侧通过 `globalThis.pywebview?.api`（`core/desktop.js` 的 `desktopApi()`�
 ### 16.3 行政班课程分配（管理员）
 
 - [frontend/js/pages/admin/class-course-assignments.js](../../../frontend/js/pages/admin/class-course-assignments.js)，路由 `admin.class-course-assignments`，permission `teaching.offering.manage`。
-- `renderAdminList` + `list_class_course_assignments`，筛选 class_id/offering_id/semester_id；头部“分配课程”打开 `openFormDialog`：行政班单选 + 教学班 `checkboxes` 必选，payload `{class_id, offering_ids:[...]}` → `assign_class_courses`。
+- `renderAdminList` + `list_class_course_assignments`，筛选 class_id/offering_id/semester_id；头部“分配课程”打开 `openFormDialog`：行政班搜索式单选 + 教学班 `checkboxes`（`searchable:true`，即搜索式多选）必选，payload `{class_id, offering_ids:[...]}` → `assign_class_courses`。
 - 选项用 `fetchAllAdmin(ctx, "list_classes")`、`list_offerings` 与 `fetchAdminOptions(ctx, "semesters")` 自行拼：分配弹窗只列 active 班级和未 cancelled/finished 且学期未 archived 的教学班；筛选下拉保留全部以便查历史。`checkboxes` 值是字符串数组，提交时必须转 Number。
 - 成功结果 `ClassCourseAssignmentResultDTO` 用 `openDrawer` 展示总量与每个 offering 的 `status`（assigned/existing）、total_students、newly/already/skipped_completed/skipped_other；随后 `reload(true)`。分配是管理端强制预置，不允许从学生页面触发；学生已被后端自动选课。
 
@@ -561,6 +561,36 @@ JS 侧通过 `globalThis.pywebview?.api`（`core/desktop.js` 的 `desktopApi()`�
 
 - `components/chart-card.js` 的 `renderEmpty()` 原先用 `renderHtml(\`... ${icon("chart",24)} ...\`)`（普通模板字符串）。`renderHtml` 会把普通字符串整体转义，而 `icon()` 的 `SafeHtml` 已被 `.toString()` 成 SVG 文本后再转义，导致空态直接显示 `<svg ...>` 源代码。
 - 已改为 `renderHtml(html\`...\`)`。今后向 `renderHtml()` 传模板时必须使用 `html` 标签模板（或传可信 `raw`），否则 `SafeHtml`/图标都会被转义。无成绩图表空态见 `chart-card.js` 的 empty、emptyTitle、emptyDescription 配置；学生工作台“成绩概览”就是该路径。
+
+<a id="searchable-select-architecture"></a>
+
+## 17. v1.1.1：教师学院外键与搜索式实体选择
+
+### 17.1 教师所属学院同步为外键
+
+- 后端 `9d97b9c`（schema 3）把 `teacher.department` 自由文本改为 `teacher.college_id → college.college_id` 外键；旧文本保存在 `legacy_department`，迁移只按学院名称/编码唯一匹配回填。新 DTO：`TeacherDTO.college_id` / `college_name`，`department` 仅为兼容显示别名；`CreateTeacherRequest.college_id`；`TeacherQueryRequest.college_id` 可筛选，关键词也匹配学院名。CSV 的 teachers 列改为 `college_code`。
+- [teachers.js](../../../frontend/js/pages/admin/teachers.js)：新增 `collegeOptions = fetchAdminOptions(ctx,"colleges")`；教师列表“所属学院”显示 `row.college_name || row.department || "—"`；新增 `college_id` 搜索式筛选；新建/编辑表单用 `selectField("所属学院","college_id",collegeOptions,{required:false,valueType:"number",searchable:true})`，**不再提交 department 自由文本**。`person_id` 也同时改为搜索式选择。
+- 后端 schema 1/2→3 由 `initialize()` 自动迁移；前端不写迁移、不自行把 `department` 文本转 ID。整间活动独占规则见 §16.2；前端只需在可用教室结果/文案中说明并展示后端冲突错误，不自行判定“完全空闲”。
+
+### 17.2 `components/searchable-select.js` 共享搜索式下拉
+
+- 模块导出：`searchableSelectHtml(...)`（渲染触发按钮、隐藏值、菜单/搜索框/options/计数）、`enhanceSearchableSelects(root)`（初始化事件/键盘/定位/隐藏输入，必须在 innerHTML 后调用）、`getSearchableSelectValue(target)`、`resetSearchableSelects(root)`、`setSearchableSelectValues(root, values)`、`closeOpenSearchSelectMenu(restoreFocus)`。
+- 单值：根 `.search-select[data-searchable-select][data-name]` 内用 `<input type="hidden" name=... data-search-select-value>` 保存值。多值：同 name 的多个 hidden input，提交仍走 `FormData.getAll`，所以现有 `form-panel.collectValues` 的 `checkboxes` 字符串数组语义和 `valueType:"number"` 转换都不用改。无选择时没有 hidden input，`FormData.get` 为 null，现有必填/空值处理仍生效。
+- 搜索匹配：对 option label + `keywords` 做 lower-case，空格分隔的多词 AND 匹配。`fetchAdminOptions` 的 options 现带 `keywords`（由学院/专业/班级/课程/教师/教室/学期等名称+编码等字段拼成）；最多同时显示前 80 个匹配（顶部计数提示继续输入缩小范围）。选项总量仍由 `fetchAllAdmin`（默认 10 页×200）在客户端筛选，不是后端远程搜索。
+- 占位：`placeholder` 默认是“请选择/全部xx”，作为空值选项；`placeholder:false` 时不合成空选项。若 `options` 自己包含 `{value:"", label:"暂不指定"}`（如主讲教师、初始班级），空值时触发器显示该 label，点它可清空。多选不用空占位，菜单有“清空已选”按钮。
+- 键盘/聚焦：触发器点击或 ArrowDown 打开并聚焦菜单搜索框；输入后 ArrowDown/ArrowUp 移动 active、Enter 选择、Escape 只关下拉（见下）、Tab 关闭并把焦点移到当前触发器前后控件；菜单 mousedown 阻止搜索框失焦。Trigger 带 `aria-haspopup/aria-expanded/aria-controls`，搜索框和 listbox/option 有 role、aria-activedescendant。
+- 定位：菜单打开时从 wrapper 移动到 `document.body`，`position:fixed` 根据 trigger rect 在上/下方定位（避免被 `.modal-body` 的 overflow 剪裁；z-index 1300 高于 modal 100），options 区最大约 380px、超出可滚。外部 `pointerdown`、window 非菜单滚动、resize 时关闭。对话框内菜单在 `core/overlay.js` 中 `closeOpenSearchSelectMenu` 优先处理 Escape/关闭 overlay，避免 Esc 一次关整个弹窗；`openOverlay` 初始聚焦也排除 `[data-search-select-query]`。
+- 表单接入（`form-panel.js`）：`type:"select", searchable:true` → 搜索式单选；`type:"checkboxes", searchable:true` → 搜索式多选（否则仍是原来的平铺复选框）。`openFormDialog` 在 `openOverlay` 后立即 `enhanceSearchableSelects(overlay.layer)`；`showFieldErrors` 会给 `.search-select` 加 `.is-invalid` 并优先聚焦 trigger（多选无 hidden input 时也能报错）。`form-panel.normalizeOptions` 保留 `keywords`。
+- 筛选栏（`filter-bar.js`）：`field.type==="select" && field.searchable` 走搜索式单选；`resetSearchableSelects(form)` 在重置时清除值。报表过滤器重置后还需 `setSearchableSelectValues(form, query)` 恢复默认值（`report-kit.js` 已做，特别是必填的当前学期）。
+- 目前标记 `searchable:true` 的引用字段：学院/专业/班级/人员/教师/课程/先修课程/开课学期/教学班（含行政班分配多选）/教室/权限；报告筛选的学期/学院/教师；顶部当前学期切换。纯枚举（状态、性别、星期、评分、角色小列表、清理目标等）继续用原生 `<select>`；不要为它们加 `searchable` 除非确实需要。
+- 非 `form-panel` 的工具栏选择（`schedules.js`、`offering-teachers.js` 的“选择教学班”）：用 `searchableSelectHtml({id,name:"offering_id",options,value,allowEmptyOption:false,extraClass:"search-select-inline"})` → `enhanceSearchableSelects(root)` → wrapper 监听 `search-select-change` 并 `getSearchableSelectValue(wrapper)`；不要再用 `.value`/原生 change 读取旧 `<select>`。
+
+### 17.3 新增实体选择的约定
+
+1. 实体引用字段只写 `selectField(..., { searchable: true })` 或字段对象加 `searchable:true`；禁止 native `<select>`、自由文本（如教师学院旧 department）或平铺多选 `checkboxes` 作为新增大实体选择。
+2. 多选仍用 `type:"checkboxes"` + `searchable:true`；提交值是字符串数组，数字 ID 在构建 payload 时 `Number(...)`。
+3. 任何新容器使用 searchable select 时，插完 HTML 后必须调用 `enhanceSearchableSelects(container)`；普通 `openFormDialog`/`createFilterBar` 已自动调用。
+4. 新增/修改筛选重置，如果 onReset 会恢复非空默认值，要同步调用 `setSearchableSelectValues(form, query)`（参考 report-kit）。
 
 ## 15. 全局初始化/销毁顺序（修改时别漏）
 

@@ -232,7 +232,7 @@ export async function render(ctx) {
         title: "调整学生班级",
         subtitle: `${profile.full_name}（${profile.student_no}）· 当前班级：${profile.class_name || "未分班"}`,
         fields: [
-          { name: "class_id", label: "目标班级", type: "select", required: true, valueType: "number", placeholder: "请选择目标班级", options: sameMajorOptions, span: "all", help: "只列出与当前专业相同、状态正常的其他班级。" },
+      { name: "class_id", label: "目标班级", type: "select", required: true, valueType: "number", placeholder: "请选择目标班级", options: sameMajorOptions, searchable: true, span: "all", help: "只列出与当前专业相同、状态正常的其他班级。" },
           { name: "reason", label: "调班原因", type: "textarea", required: true, rows: 3, placeholder: "请填写调班原因" },
           { name: "effective_date", label: "生效日期", type: "date", required: false, help: "留空由后端按当日生效。" },
         ],

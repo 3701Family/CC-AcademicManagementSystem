@@ -17,7 +17,7 @@ export async function render(ctx) {
     idKey: "offering_id",
     filters: [
       { name: "keyword", label: "课程 / 教学班", type: "search", placeholder: "输入课程名称、代码或说明关键字" },
-      { name: "semester_id", label: "学期", type: "select", valueType: "number", placeholder: "全部学期", options: semesterOptions },
+      { name: "semester_id", label: "学期", type: "select", valueType: "number", placeholder: "全部学期", options: semesterOptions, searchable: true },
       {
         name: "status",
         label: "开课状态",
@@ -69,11 +69,11 @@ export async function render(ctx) {
       subtitle: "新教学班默认为草稿，创建后可在详情页变更状态。",
       size: "wide",
       fields: [
-        selectField("开课学期", "semester_id", semesterOptions, { valueType: "number", placeholder: "请选择学期" }),
-        selectField("课程", "course_id", courseOptions, { valueType: "number", placeholder: "请选择课程" }),
+        selectField("开课学期", "semester_id", semesterOptions, { valueType: "number", placeholder: "请选择学期", searchable: true }),
+        selectField("课程", "course_id", courseOptions, { valueType: "number", placeholder: "请选择课程", searchable: true }),
         textField("教学班号", "section_no", { placeholder: "例如 01" }),
         numberField("容量", "capacity", { min: 1, max: 5000, default: 40 }),
-        selectField("主讲教师", "primary_teacher_id", [{ value: "", label: "暂不指定" }, ...teacherOptions], { required: false, valueType: "number", placeholder: false }),
+        selectField("主讲教师", "primary_teacher_id", [{ value: "", label: "暂不指定" }, ...teacherOptions], { required: false, valueType: "number", placeholder: false, searchable: true }),
         numberField("平时成绩权重（%）", "usual_weight_percent", { min: 0, max: 100, default: 40 }),
         {
           name: "exam_weight_percent",

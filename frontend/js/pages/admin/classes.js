@@ -45,7 +45,7 @@ export async function render(ctx) {
     idKey: "class_id",
     filters: [
       { name: "keyword", label: "班级名称 / 编码", type: "search", placeholder: "输入班级名称或编码" },
-      { name: "major_id", label: "所属专业", type: "select", valueType: "number", placeholder: "全部专业", options: majorOptions },
+      { name: "major_id", label: "所属专业", type: "select", valueType: "number", placeholder: "全部专业", options: majorOptions, searchable: true },
       { name: "grade_year", label: "年级", type: "number", min: 2000, max: 2100, placeholder: "例如 2024" },
       { name: "status", label: "状态", type: "select", placeholder: "全部状态", options: [{ value: "active", label: "正常" }, { value: "inactive", label: "停用" }] },
     ],
@@ -64,7 +64,7 @@ export async function render(ctx) {
       title: "新建班级",
       subtitle: "班级需归属于一个已有专业，年级一般填写入学年份。",
       fields: [
-        selectField("所属专业", "major_id", majorOptions, { valueType: "number", placeholder: "请选择专业" }),
+        selectField("所属专业", "major_id", majorOptions, { valueType: "number", placeholder: "请选择专业", searchable: true }),
         textField("班级编码", "class_code", { placeholder: "例如 CS2401" }),
         textField("班级名称", "class_name", { placeholder: "例如 计科2401班" }),
         numberField("年级", "grade_year", { min: 2000, max: 2100, default: new Date().getFullYear() }),

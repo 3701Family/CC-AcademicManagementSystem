@@ -1,7 +1,7 @@
 # 前端交接总览
 
 > 交接范围：`frontend/` 下全部前端代码，以及 `desktop/` 中直接为前端服务的静态服务器、桥接、配置注入和窗口壳。
-> 基线：v1.1.0（新增 AI 总结、教室预约、行政班课程分配与 ZIP 批量导入前端；随后续代码同步维护）。上一版交接基线为 v1.0.2。
+> 基线：v1.1.1（教师所属学院外键 + 全站实体选择器改为搜索式下拉；上一版 v1.1.0 已接入 AI 总结、教室预约、行政班课程分配与 ZIP 批量导入）。
 > 适用对象：接手维护、测试或二次开发本系统前端的开发人员。
 
 > 目录索引：[开发交接文档目录](../README.md)。本文件是前端/桌面部分的入口。
@@ -40,7 +40,7 @@ frontend/
     menu.js                  由 session 权限过滤的导航菜单
     page-loader.js           路由 component → 动态 import → render 函数
     core/                    15 个基础设施模块（API、Session、Router、Guard…）
-    components/              17 个通用 UI / 布局组件
+    components/              18 个通用 UI / 布局组件（含搜索式实体选择）
     charts/                  2 个图表模块（加载器/主题适配 + option 工厂）
     pages/                   66 个页面与页面工具模块（按角色分目录）
 desktop/
@@ -50,7 +50,7 @@ desktop/
   main.py / frontend_main.py 两种桌面启动入口（注入的配置不同）
 ```
 
-规模：除 ECharts 厂商库外，前端有 105 个 JS 模块（约 789 KB）、6 个 CSS 文件（约 83 KB）、1 个 HTML 文件。没有生成代码，所有页面都是手写 DOM + 模板字符串。
+规模：除 ECharts 厂商库外，前端有 106 个 JS 模块（约 798 KB）、6 个 CSS 文件（约 82 KB）、1 个 HTML 文件。没有生成代码，所有页面都是手写 DOM + 模板字符串。
 
 ## 推荐接手顺序
 
@@ -84,6 +84,7 @@ python -m scripts.build_desktop
 1. **前端没有自动化测试套件。** 仓库里没有 `package.json`、JS test runner 或 Playwright 配置；后端/HTTP 测试是 Python `unittest`。历史前端验证依赖开发机上的外部 Playwright 脚本与手工 GUI 走查。这不是理想状态，详见[测试现状](frontend-work-guide.md#testing)。
 2. **桌面版必须在正常文件夹运行。** 如果 exe 位于带 Windows Low 完整性标签的 DSH 工作区（例如 `D:\database\...`），.NET 会把程序集当 Internet 来源而拒绝加载，表现是 `Failed to resolve Python.Runtime.Loader.Initialize ... Python.Runtime.dll`。请把发布 zip 解压到工作区外（例如 `D:\AcademicManagementSystem-v1.0.2`）。详细排查见根 [README](../../../README.md) 与 [维护指南](frontend-work-guide.md#low-integrity)。
 3. **ZIP 批量导入已实现，但单个数据集模式仍保留。** CSV 页面包含“ZIP 批量导入”卡片：`app.api.csvUploadArchive()` 走 `POST /api/csv/import-archive`，支持任意子目录、导出文件/模板文件名识别、忽略非 CSV，并由后端按依赖顺序处理。每个文件的结果独立展示，**不是全局事务**；页面仍支持原有的逐数据集文件/粘贴导入。详见[架构文档 §14](frontend-architecture.md#csv-frontend)与[已知限制](frontend-work-guide.md#limits)。
+4. **实体引用一律用搜索式下拉。** v1.1.1 起院系、专业、班级、课程、教学班、教师/人员、教室、学期、权限等引用字段使用 `components/searchable-select.js`（`searchable: true` 或工具栏的 `searchableSelectHtml`），不要退回原生 `<select>`、普通文本框或平铺多选框；表单/筛选都必须通过现有 `openFormDialog` / `createFilterBar` 路径。详见[维护指南 §6.5](frontend-work-guide.md#searchable-select)。
 
 ## 文档维护约定
 

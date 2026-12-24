@@ -54,7 +54,17 @@ export async function fetchAdminOptions(ctx, kind, { includeEmpty = false } = {}
   } else {
     items = await fetchAllAdmin(ctx, source.method);
   }
-  const options = items.map((row) => ({ value: String(row[source.value]), label: source.label(row) }));
+  const keywordFields = [
+    "college_code", "college_name", "major_code", "major_name", "class_code", "class_name",
+    "full_name", "employee_no", "student_no", "course_code", "course_name", "building",
+    "room_number", "room_type", "semester_code", "academic_year", "term", "section_no",
+    "username", "role_code", "role_name", "permission_code", "permission_name", "department",
+  ];
+  const options = items.map((row) => ({
+    value: String(row[source.value]),
+    label: source.label(row),
+    keywords: keywordFields.map((field) => row[field]).filter((value) => value !== null && value !== undefined && value !== "").join(" "),
+  }));
   return { items, options };
 }
 

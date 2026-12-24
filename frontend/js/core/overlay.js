@@ -1,4 +1,5 @@
 import { renderHtml } from "./dom.js";
+import { closeOpenSearchSelectMenu } from "../components/searchable-select.js";
 
 const stack = [];
 let keyboardBound = false;
@@ -15,6 +16,10 @@ function handleKeydown(event) {
   const top = stack[stack.length - 1];
   if (!top) return;
   if (event.key === "Escape") {
+    if (closeOpenSearchSelectMenu(true)) {
+      event.preventDefault();
+      return;
+    }
     if (!top.closeOnEscape) return;
     event.preventDefault();
     top.close("escape");
@@ -65,6 +70,7 @@ export function openOverlay({
     close(reason = "dismiss") {
       if (closed) return;
       closed = true;
+      closeOpenSearchSelectMenu(false);
       const index = stack.indexOf(entry);
       if (index >= 0) stack.splice(index, 1);
       layer.classList.add("is-closing");
@@ -95,7 +101,7 @@ export function openOverlay({
     const target =
       (typeof initialFocus === "string" ? layer.querySelector(initialFocus) : initialFocus) ||
       layer.querySelector("[autofocus]") ||
-      layer.querySelector("input:not([type=hidden]):not([disabled])") ||
+      layer.querySelector("input:not([type=hidden]):not([disabled]):not([data-search-select-query])") ||
       layer.querySelector(".modal-card, .drawer-panel, .task-center-panel");
     target?.focus?.({ preventScroll: true });
   }, 20);
