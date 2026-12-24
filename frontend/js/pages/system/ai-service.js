@@ -2,6 +2,7 @@ import { html, renderHtml } from "../../core/dom.js";
 import { formatDateTime } from "../../core/formatter.js";
 import { icon } from "../../components/icon.js";
 import { openFormDialog } from "../../components/form-panel.js";
+import { tableSkeleton } from "../../components/skeleton.js";
 import { toast } from "../../components/toast.js";
 
 function sourceLabel(source) {
@@ -167,7 +168,7 @@ export async function render(ctx) {
   editButton.addEventListener("click", editConfig);
   testButton.addEventListener("click", testConnection);
 
-  body.innerHTML = renderHtml(html`<div class="state-loading">正在读取 AI 服务配置...</div>`);
+  body.innerHTML = renderHtml(html`<div class="loading-panel">${tableSkeleton(4, 4)}</div>`);
   await load(true);
   return root;
 }
