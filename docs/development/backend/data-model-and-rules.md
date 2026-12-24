@@ -93,7 +93,7 @@ enrolled ──→ dropped ──→ enrolled   （重新选课）
 ```text
 draft ──→ submitted ──→ locked ──→ published
   ↑           │
-  └──(教师可改回 draft? 规则允许 submitted→draft；当前 UI 以提交/保存语义为准)
+  └──（规则允许 submitted→draft；教师保存/录入与 submit_grades 是分开的动作）
 ```
 
 - 代码允许转换：`draft→{draft,submitted}`、`submitted→{submitted,draft,locked}`、`locked→{locked,published}`、`published→{published}`。
@@ -115,9 +115,9 @@ draft ──→ submitted ──→ locked ──→ published
 
 ## 4. 选课可见性与成功条件（最容易踩坑）
 
-**“页面看不到某门课”不是单一原因**，依次检查：
+**“某门课不可见/不可选”不是单一原因**，依次检查：
 
-1. **教学班所属学期**：UI 学生端默认只查当前学期；旧学期（非当前）即使开放，默认不显示。若直接调用 `student.available_courses(token, semester_id=旧学期id)`，后端可以列出该学期的开放教学班，但选课时仍会校验该学期的选课窗口。
+1. **教学班所属学期**：`student.available_courses` 默认只查当前学期；旧学期（非当前）即使开放，默认不显示。若直接传 `semester_id=旧学期id`，后端可以列出该学期的开放教学班，但选课时仍会校验该学期的选课窗口。
 2. **教学班状态**：只有 `open` 才会由 `list_open_offering_rows` 返回；`draft/closed/finished/cancelled` 不行。
 3. **学期状态与选课窗口**：`enroll` 要求 `semester.status == active`；若 `selection_start/end` 都存在，今天必须在窗口内；否则退而使用 `semester.start_date/end_date`。窗口过期时会被“当前不在选课时间窗口内”拒绝。
 4. **学籍**：学生档案 `status` 与 `study_status` 都必须是 `active`。
@@ -126,7 +126,7 @@ draft ──→ submitted ──→ locked ──→ published
 7. **已选/已完成**：同一学生—教学班已有 `enrolled` 是幂等 unchanged；`completed` 不能再选；`dropped` 可以重新选。
 8. **成绩门槛**：先修判断看已发布、已通过的成绩（查询 `list_passed_course_scores`）。
 
-> `available_courses` 的列表筛选并没有调用 `is_selection_open`；所以可能会看到“列表有但提交被拒”的窗口外情况。前端默认取当前学期，通常会掩盖这一点；排障时不要只看列表。
+> `available_courses` 的列表筛选并没有调用 `is_selection_open`；所以可能会看到“列表有但提交被拒”的窗口外情况。默认查询取当前学期，通常会掩盖这一点；排障时不要只看列表。
 
 ### 排课冲突
 
@@ -193,5 +193,5 @@ draft ──→ submitted ──→ locked ──→ published
 
 1. 改表结构：先改 `schema.py`，同时更新 `schema_meta` 的版本策略/迁移说明；不要只改运行库。当前没有自动增量迁移框架，升级已有数据库前先备份并核对新 SQL。
 2. 新表若需要清理：只能明确加入白名单与状态过滤，并在 `RetentionService` 中有测试；默认不删核心数据。
-3. 新字段/枚举：同步 domain entities、DTO、repository 映射、schema CHECK、测试与 [api-reference.md](../api-reference.md)。
+3. 新字段/枚举：同步 domain entities、DTO、repository 映射、schema CHECK、测试与 [api-reference.md](../../api-reference.md)。
 4. 禁止在应用代码里硬编码表名/列名拼 SQL：统一走 repository/query service 的参数化查询。

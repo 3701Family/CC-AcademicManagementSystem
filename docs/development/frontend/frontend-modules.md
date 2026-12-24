@@ -184,7 +184,7 @@
 - 状态只在页面闭包内（`drafts Map`）；重新进入丢失；没有跨页面上传队列、没有多文件一次导入。
 - 页面入口：管理中心 → 数据交换 → CSV 导入导出（route `admin.csv-transfer`，permission `admin.all`）。
 - 导出列使用 `dataset.export_columns`；可导入列 `dataset.import_columns`；必填 `dataset.required_columns`（展示在 UI 中，实际校验仍由后端）。表中显示的 15 种是后端全部；其他 CSV 工具（报表、辅导员奖学金候选）是导出，不是本模块。
-- 用户填写说明不嵌入页面，位于 [CSV 模板填写指南](../csv-template-guide.md)；每次模板仅表头，必须靠文档/对账理解。
+- 用户填写说明不嵌入页面，位于 [CSV 模板填写指南](../../csv-template-guide.md)；每次模板仅表头，必须靠文档/对账理解。
 
 ### 5.10 其他页面
 

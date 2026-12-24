@@ -4,7 +4,7 @@
 > 基线：v1.0.2（Git tag `v1.0.2`）。本文档编写于 2026-12-24，代码基线为 `main` 的 `97e1ad2`（含此前 v1.0.2 修复与 CSV 文档）。
 > 适用对象：接手维护、测试或二次开发本系统前端的开发人员。
 
-> 目录总览：[开发交接总览（后端 + 前端）](README.md)。本文件是前端/桌面部分的入口。
+> 目录索引：[开发交接文档目录](../README.md)。本文件是前端/桌面部分的入口。
 
 ## 文档地图
 
@@ -15,7 +15,7 @@
 | [路由与权限总表](frontend-route-map.md) | 64 条路由的路径、layout、组件、守卫条件和页面说明 |
 | [维护与验收指南](frontend-work-guide.md) | 运行/调试、添加页面与 API 的标准做法、危险区、测试现状、已知限制与待办 |
 
-填表业务文档（给管理员使用，不是开发文档）：[CSV 模板填写指南](../csv-template-guide.md)、[CSV 批量导入导出](../csv-import-export.md)。
+填表业务文档（给管理员使用，不是开发文档）：[CSV 模板填写指南](../../csv-template-guide.md)、[CSV 批量导入导出](../../csv-import-export.md)。
 
 ## 一分钟看懂前端
 
@@ -82,7 +82,7 @@ python -m scripts.build_desktop
 ## 接手时必须知道的三件事
 
 1. **前端没有自动化测试套件。** 仓库里没有 `package.json`、JS test runner 或 Playwright 配置；后端/HTTP 测试是 Python `unittest`。历史前端验证依赖开发机上的外部 Playwright 脚本与手工 GUI 走查。这不是理想状态，详见[测试现状](frontend-work-guide.md#testing)。
-2. **桌面版必须在正常文件夹运行。** 如果 exe 位于带 Windows Low 完整性标签的 DSH 工作区（例如 `D:\database\...`），.NET 会把程序集当 Internet 来源而拒绝加载，表现是 `Failed to resolve Python.Runtime.Loader.Initialize ... Python.Runtime.dll`。请把发布 zip 解压到工作区外（例如 `D:\AcademicManagementSystem-v1.0.2`）。详细排查见根 [README](../../README.md) 与 [维护指南](frontend-work-guide.md#low-integrity)。
+2. **桌面版必须在正常文件夹运行。** 如果 exe 位于带 Windows Low 完整性标签的 DSH 工作区（例如 `D:\database\...`），.NET 会把程序集当 Internet 来源而拒绝加载，表现是 `Failed to resolve Python.Runtime.Loader.Initialize ... Python.Runtime.dll`。请把发布 zip 解压到工作区外（例如 `D:\AcademicManagementSystem-v1.0.2`）。详细排查见根 [README](../../../README.md) 与 [维护指南](frontend-work-guide.md#low-integrity)。
 3. **“所有类型一起导入”还没实现。** 当前 CSV 导入一次只能选一个数据集；15 个模板需要分别导入。批量跨数据集导入（例如多 CSV/ZIP 一次提交并按依赖顺序处理）是待确认需求，不在 v1.0.2 内。不要误以为已存在。详见[已知限制](frontend-work-guide.md#limits)。
 
 ## 文档维护约定

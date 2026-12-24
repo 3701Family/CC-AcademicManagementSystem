@@ -1,6 +1,6 @@
 # 模块与实现内容
 
-> 本页回答“哪段代码负责什么”。方法签名的机器可读版本见 [api-reference.md](../api-reference.md)，层级关系见 [architecture.md](architecture.md)。
+> 本页回答“哪段代码负责什么”。方法签名的机器可读版本见 [api-reference.md](../../api-reference.md)，层级关系见 [architecture.md](architecture.md)。
 
 ## 1. 公开接口：7 个 Facade
 
@@ -76,7 +76,7 @@ Facade 的纪律：
 - `export_csv`：按 `dataset/content/mode` 导出 CSV；支持空模板表头；带 UTF-8 BOM，便于 Excel 打开。
 - `import_csv`：解析、查找自然键和引用、逐行调用现有 admin 用例创建新记录；支持 `skip_existing`（默认）和 `fail_existing`；返回 `created/skipped/error` 等汇总和逐行错误。
 - 支持的数据集：`colleges`、`majors`、`classes`、`persons`、`accounts`、`counselors`、`teachers`、`students`、`courses`、`prerequisites`、`semesters`、`classrooms`、`offerings`、`offering_teachers`、`schedules`。
-- **边界**：CSV 只做管理员基础数据；不导入选课/成绩/评价。导入不更新已有记录；行级失败不回滚之前已成功的行（详见 [csv-import-export.md](../csv-import-export.md)）。自然键和列说明见 [csv-template-guide.md](../csv-template-guide.md)。
+- **边界**：CSV 只做管理员基础数据；不导入选课/成绩/评价。导入不更新已有记录；行级失败不回滚之前已成功的行（详见 [csv-import-export.md](../../csv-import-export.md)）。自然键和列说明见 [csv-template-guide.md](../../csv-template-guide.md)。
 
 ### 2.7 StudentService — `application/student/service.py`
 
@@ -120,7 +120,7 @@ Facade 的纪律：
 - 健康：`health`、`recovery_state`（只读 DB 健康、恢复态、限制与能力）。
 - 配置：`list_configs`、`set_config`（value_type 支持 `string/int/decimal/bool`，校验并审计）；阈值：`list_thresholds`、`set_threshold`（非负有限数）。
 - 运维：`run_cleanup`（干跑/执行、留存期、原因）、`list_cleanup_batches`、`list_export_tasks`、`trigger_backup`、`list_backups`、`verify_backup`、`restore_backup`。
-- 备份服务是本地目录冷备，依赖 `ACADEMIC_DATABASE_DATA_DIR`/`ACADEMIC_BACKUP_DIR`；内嵌 WKGDB 需要先 `stop()` 再备份/恢复。离线备份操作要求管理员会话；具体流程见 [operations.md](operations.md) 与 [embedded-wkgdb.md](../embedded-wkgdb.md)。
+- 备份服务是本地目录冷备，依赖 `ACADEMIC_DATABASE_DATA_DIR`/`ACADEMIC_BACKUP_DIR`；内嵌 WKGDB 需要先 `stop()` 再备份/恢复。离线备份操作要求管理员会话；具体流程见 [operations.md](operations.md) 与 [embedded-wkgdb.md](../../embedded-wkgdb.md)。
 
 ## 3. domain：实体和纯规则
 
@@ -185,7 +185,7 @@ Repository 返回领域 dataclass 或表示行的 dict；不处理 HTTP 或权�
 ## 5. interfaces
 
 - `facade/`：7 个门面 + `AdminFacade` 组合。AdminFacade 组合 `AdminService`(身份/审批)、`OrganizationAdminService`、`TeachingAdminService`、`AcademicAdminService`、`ReportingService`、`CsvTransferService`。
-- `dto/`：按域拆分 `academic.py`、`identity.py`、`organization.py`、`teaching.py`、`reporting.py`、`system.py`、`timetable.py`、`data_transfer.py`、`common.py`、`serialize.py`。字段名是 HTTP JSON 的公开契约，重命名/删除会破坏前端和生成文档。
+- `dto/`：按域拆分 `academic.py`、`identity.py`、`organization.py`、`teaching.py`、`reporting.py`、`system.py`、`timetable.py`、`data_transfer.py`、`common.py`、`serialize.py`。字段名是 HTTP JSON 的公开契约，重命名/删除会破坏调用方和生成文档。
 - `errors/`：`ErrorCode`、`AppError` 及 `ValidationError`、`AuthenticationError`、`PermissionDeniedError`、`NotFoundError`、`ConflictError`、`BusinessRuleError`、`IdempotencyConflictError`、`DatabaseError`、`ServiceUnavailableError`、`InternalError`。
 - DTO 校验分为 dataclass 字段层（如 `PageRequest` 校验 page≥1）和 business rule 层（domain）；入参类型错误不应靠 HTTP 层单独拦截。
 
@@ -200,14 +200,14 @@ Repository 返回领域 dataclass 或表示行的 dict；不处理 HTTP 或权�
 | `tests/` | codec、router、server 的 32 个测试；使用临时 HTTP 服务/假 Facade，不依赖真实数据库。 |
 
 - 启动：`python -m academic_http --host 127.0.0.1 --port 8080 [--max-body-bytes N]`。
-- 业务网关只调用 Facade；特殊 CSV 文件接口是薄封装，最终仍调用 `admin.export_csv/import_csv/list_csv_datasets`（见 [http-api.md](../http-api.md)）。
-- CORS 只为 loopback 的 WebView/dev Origin 允许跨域请求；不要把它直接当公开互联网服务暴露，除非另行加固认证、限流、TLS、反向代理和源策略。
+- 业务网关只调用 Facade；特殊 CSV 文件接口是薄封装，最终仍调用 `admin.export_csv/import_csv/list_csv_datasets`（见 [http-api.md](../../http-api.md)）。
+- CORS 只为 loopback 的 dev Origin 允许跨域请求；不要把它直接当公开互联网服务暴露，除非另行加固认证、限流、TLS、反向代理和源策略。
 
 ## 7. academic_wkgdb 与 vendor
 
 - `academic_wkgdb/embedded.py`：`EmbeddedWkgDb`，管理内嵌 WKGDB 子进程启动、健康探测、只停自己启动的进程、`atexit` 清理。入口在 `AcademicBackend.__init__` 和 CLI 中。
 - `vendor/wkgdb/`：Windows x64 的 `wkgdb-server.exe`、`wkgdb-cli.exe`、`_internal/`、README 与协议文档，**随仓库提交，不要修改其二进制**。它只通过 HTTP `/api/v2` 被后端使用，后端不直接读写其数据文件。
-- 默认配置见 `docs/embedded-wkgdb.md`；`runtime/` 数据目录被 `.gitignore` 忽略。打包桌面程序的数据目录通常位于 `%LOCALAPPDATA%\AcademicManagementSystem`（可用 `ACADEMIC_APP_DATA_DIR` 覆盖，由 `desktop/config.py` 决定），不要把它当成仓库的 `runtime/`。
+- 默认配置见 [embedded-wkgdb.md](../../embedded-wkgdb.md)；`runtime/` 数据目录被 `.gitignore` 忽略，不要提交。
 
 ## 8. 现有测试与交付范围速查
 
@@ -219,4 +219,4 @@ Repository 返回领域 dataclass 或表示行的 dict；不处理 HTTP 或权�
 | HTTP | `academic_http/tests/test_{codec,router,server}.py`（路由、编解码、CORS、CSV 文件上传/下载等） |
 | 手工主流程 | 见 [testing.md](testing.md)：管理员建账号/开课/排课/开放 → 学生选课 → 教师录成绩/提交 → 管理员锁定/发布 → 学生查成绩 |
 
-对外功能范围以 `README.md` 的“后端概览/文档”和 [api-reference.md](../api-reference.md) 为准；本目录没有描述实现的前端页面行为、桌面窗口交互、发布打包步骤，请查看根目录 `README.md` 与 `frontend/`、`desktop/` 文档。
+对外功能范围以根目录 `README.md` 的“后端概览/文档”和 [api-reference.md](../../api-reference.md) 为准。本手册只介绍后端。

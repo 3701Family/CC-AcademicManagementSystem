@@ -51,7 +51,7 @@
 | 一体化桌面版 | `combined` | `desktop/main.py` → `AcademicManagementSystem.exe` | 入口自身（`BackendRuntime`，随机回环端口） | 静态服务器注入 |
 | 独立前端桌面壳 | `frontend` | `desktop/frontend_main.py` → `AcademicFrontend.exe` | 外部独立后端（独立 backend exe 或源码） | `ConfigStore`（`config.json` 的 `api_url`；可被 `--api-url` / 环境变量覆盖，服务状态页也能设置） |
 
-浏览器模式读取 [frontend/js/config.js](../../frontend/js/config.js) 设置的全局对象：
+浏览器模式读取 [frontend/js/config.js](../../../frontend/js/config.js) 设置的全局对象：
 
 ```js
 window.__ACADEMIC_CONFIG__ = {
@@ -62,7 +62,7 @@ window.__ACADEMIC_CONFIG__ = {
 };
 ```
 
-桌面模式由 [desktop/static_server.py](../../desktop/static_server.py) 在内存中回答 `GET /js/config.js`（同时兼容 `/config.js`）；请求 `/` 时返回 `index.html`。注入对象：
+桌面模式由 [desktop/static_server.py](../../../desktop/static_server.py) 在内存中回答 `GET /js/config.js`（同时兼容 `/config.js`）；请求 `/` 时返回 `index.html`。注入对象：
 
 | 键 | 含义 | 使用方 |
 | --- | --- | --- |
@@ -394,7 +394,7 @@ try {
 
 ## 10. 桌面桥接（pywebview）
 
-Python 侧由 [desktop/shell.py](../../desktop/shell.py) 创建窗口：`title`、`url`（本地静态服务器地址）、`js_api=bridge`、尺寸（默认 1440×900，最小 1120×720；几何来自 `ConfigStore` 并在窗口关闭时回写）、`text_select=True`、`zoomable=True`、`confirm_close=False`、`background_color="#f4f6fa"`；`webview.start(gui="edgechromium", debug=False, private_mode=False, storage_path=<app_data>/webview)`。`window.events.closing` 持久化 `width/height/x/y`。
+Python 侧由 [desktop/shell.py](../../../desktop/shell.py) 创建窗口：`title`、`url`（本地静态服务器地址）、`js_api=bridge`、尺寸（默认 1440×900，最小 1120×720；几何来自 `ConfigStore` 并在窗口关闭时回写）、`text_select=True`、`zoomable=True`、`confirm_close=False`、`background_color="#f4f6fa"`；`webview.start(gui="edgechromium", debug=False, private_mode=False, storage_path=<app_data>/webview)`。`window.events.closing` 持久化 `width/height/x/y`。
 
 ### 10.1 暴露给 JS 的方法
 
@@ -490,7 +490,7 @@ JS 侧通过 `globalThis.pywebview?.api`（`core/desktop.js` 的 `desktopApi()`�
 
 ## 14. CSV 导入导出（近期实现的前端部分）
 
-页面：[frontend/js/pages/admin/csv-transfer.js](../../frontend/js/pages/admin/csv-transfer.js)；API 客户端：[core/api-client.js](../../frontend/js/core/api-client.js) 的 `csvDownload` / `csvUpload`；权限：路由 `admin.csv-transfer` 要求 `admin.all`；后端说明：[CSV 批量导入导出](../csv-import-export.md)、填写者手册：[CSV 模板填写指南](../csv-template-guide.md)。模块级说明也可看 [前端模块清单](frontend-modules.md#csv-transfer)。
+页面：[frontend/js/pages/admin/csv-transfer.js](../../../frontend/js/pages/admin/csv-transfer.js)；API 客户端：[core/api-client.js](../../../frontend/js/core/api-client.js) 的 `csvDownload` / `csvUpload`；权限：路由 `admin.csv-transfer` 要求 `admin.all`；后端说明：[CSV 批量导入导出](../../csv-import-export.md)、填写者手册：[CSV 模板填写指南](../../csv-template-guide.md)。模块级说明也可看 [前端模块清单](frontend-modules.md#csv-transfer)。
 
 ### 14.1 页面状态（单次页面实例）
 

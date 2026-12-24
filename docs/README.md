@@ -16,16 +16,17 @@
 
 - [学业管理系统后端架构](学业管理系统后端架构.txt)：项目分层、业务域、事务与运维设计。
 
-## 开发交接
+## 后端开发交接
 
-- [开发交接总览（后端 + 前端）](development/README.md)：先读这一页；包含后端与前端两套文档地图及各自阅读顺序。
-- [前端交接总览](development/frontend-overview.md)：前端/桌面部分阅读顺序、目录、快速运行与交接注意事项。
-- [前端架构与运行原理](development/frontend-architecture.md)：启动流程、路由/守卫/页面栈、API/缓存/幂等、事件、桌面桥接、样式与图表。
-- [前端模块清单](development/frontend-modules.md)：入口、core、组件、图表与 62 个页面/工具模块的职责与 API。
-- [路由与权限总表](development/frontend-route-map.md)：64 条路由的路径、组件与前端守卫条件。
-- [前端维护与验收指南](development/frontend-work-guide.md)：运行方式、开发范例、测试现状、已知限制与验收检查单。
+- [后端交接手册](development/backend/README.md)：仅覆盖后端，包含架构、模块、数据规则、运行运维、测试验收与交接检查清单。
 
-后端的架构、模块、数据规则、运行运维、测试验收与检查清单见总览页中“后端交接”部分（从 `development/architecture.md` 开始）。
+## 前端开发交接
+
+- [前端交接总览](development/frontend/README.md)：前端/桌面部分阅读顺序、目录、快速运行与交接注意事项。
+- [前端架构与运行原理](development/frontend/frontend-architecture.md)：启动流程、路由/守卫/页面栈、API/缓存/幂等、事件、桌面桥接、样式与图表。
+- [前端模块清单](development/frontend/frontend-modules.md)：入口、core、组件、图表与 62 个页面/工具模块的职责与 API。
+- [路由与权限总表](development/frontend/frontend-route-map.md)：64 条路由的路径、组件与前端守卫条件。
+- [前端维护与验收指南](development/frontend/frontend-work-guide.md)：运行方式、开发范例、测试现状、已知限制与验收检查单。
 
 ## 项目说明
 

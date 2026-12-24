@@ -82,48 +82,48 @@ $env:ACADEMIC_AUTO_START_DATABASE = "false"
 | `tests/integration/test_csv_transfer.py` | 15 个 CSV 数据集导入导出、模板、重复模式、权限 |
 | `academic_http/tests/test_codec.py`、`test_router.py`、`test_server.py` | HTTP 网关编解码、路由、认证、body 限制、CSV 文件接口、CORS |
 
-## 4. 已验证的主路径（手工验收脚本）
+## 4. 已验证的主路径（后端验收脚本）
 
-以下流程在 2026-12-24 的打包桌面版（v1.0.2）上实际走通过，后端使用相同 Facade。这里记录的是可重复的验收步骤；`audit_id` 数字会随数据库状态变化，不要求与当时一样。
+以下流程在真实运行的后端实例上实际走通过，可用 HTTP 网关或 Python Facade 重放。验收对象是 Facade 返回值、数据库状态和审计记录，不依赖某个界面；`audit_id` 数字会随数据库状态变化，不要求与当时一样。
 
 ### 4.1 准备
 
-1. 管理员登录成功；确认当前学期 `status=active` 且 `is_current=true`，选课窗口包含当天。
-2. 在“组织与人员”里有至少一名学生（关联了有效账号）和一名教师（有教师档案 person）。
-3. 教师 role=teacher 的账号已经存在且与教师人员的 `person_id` 对应。若只有教师档案没有登录账号，教师端无法登录；这通常是“建了教师却没录成绩”的原因。
+1. `auth.login` 管理员成功；用 `admin.get_current_semester` 确认当前学期 `status=active` 且 `is_current=true`，选课窗口包含当天。
+2. 至少有一名学生（`student` 档案关联有效账号）和一名教师（`teacher` 档案关联 person）。
+3. 教师 role=teacher 的账号已经存在且与教师人员的 `person_id` 对应。若只有教师档案没有登录账号，教师无法登录教师服务；这通常是“建了教师却没录成绩”的原因。
 
 ### 4.2 管理员：开课与开放
 
-1. 在当前学期创建/确认一个教学班（对应 `course_offering`），设置容量、成绩权重、主讲教师。
-2. 在“排课管理”给它添加排课（如周一第 1–2 节、1–16 周、某教室），保存后确认排课记录数 >0。
-3. 在“开课教学班”详情中把状态从草稿改为“开放中”。记录返回的审计编号。
-4. 预期：开课列表当前学期显示该班；学生账号能看到可选课程；教师账号的“我的教学班”出现该班。
+1. 在当前学期用 `admin.create_offering` 创建/确认一个教学班（对应 `course_offering`），设置容量、成绩权重、主讲教师。
+2. 用 `admin.create_schedule` 给它添加排课（如周一第 1–2 节、1–16 周、某教室），再用 `admin.list_schedules` 确认排课记录数 >0。
+3. 用 `admin.update_offering_status` 把状态从草稿改为“开放中”，记录返回的审计编号。
+4. 预期：`admin.list_offerings` 在当前学期能找到该班；教师的 `teacher.list_offerings` 能看到它；学生 `student.available_courses` 的默认结果中出现它。
 
 ### 4.3 学生：选课
 
-1. 学生登录 → “可选课程” → 选择目标教学班 → “确认选课”。
-2. 预期：返回成功并带审计编号；教学班已选人数 +1；“已选课程”里选课状态为“在读”，成绩状态为“草稿”（`grade` 行同时创建）。
-3. 再次提交同一选课（同幂等键或已 enrolled）不应重复占用名额；预期 unchanged 或幂等返回。
-4. 容量满/窗口过期/未 active 学籍/先修不满足时应在业务校验处被拒，而不是仅前端隐藏。
+1. `student.available_courses` 返回目标教学班后，调用 `student.enroll`。
+2. 预期：返回成功并带审计编号；教学班已选人数 +1；`student.selected_courses` 里选课状态为 `enrolled`，成绩状态为 `draft`（`grade` 行同时创建）。
+3. 再次提交同一选课（同幂等键或已 enrolled）不应重复占用名额；预期 `unchanged` 或幂等返回。
+4. 容量满/窗口过期/未 active 学籍/先修不满足时应由业务校验拒绝，而不是只在调用方隐藏。
 
 ### 4.4 教师：录成绩并提交
 
-1. 教师登录 → “我的教学班” → 目标教学班 → “成绩录入”。
-2. 录入平时、期末成绩（0–100）；例如平时 86、期末 92、权重 40%/60% → 总评 **89.60**。
-3. “保存本页成绩” → 成绩状态保持草稿、总评和绩点回写；记录审计编号。
-4. “提交全部成绩” → 所有在读学生成绩均录入才成功，状态变 `submitted`；记录审计编号。
+1. 用 `teacher.list_offerings` / `teacher.roster` 确认本教学班及学生名单。
+2. 调用 `teacher.enter_grades` 录入平时、期末成绩（0–100）；例如平时 86、期末 92、权重 40%/60% → 总评 **89.60**。
+3. 预期：成绩状态保持 `draft`、总评和绩点回写；记录审计编号。
+4. 调用 `teacher.submit_grades` → 所有在读学生成绩均录入才成功，状态变 `submitted`；记录审计编号。
 
 ### 4.5 管理员：锁定并发布
 
-1. 管理员 → “成绩发布” → 目标教学班 → “锁定成绩” → 确认 → 成绩状态 `locked`，审计编号。
-2. “发布成绩” → 确认 → 成绩状态 `published`，本教学班选课记录转 `completed`，审计编号。
-3. 预期：学生端“我的成绩”出现该课程及最终成绩；状态显示“已发布”；选课状态显示“已完成”。
+1. `admin.lock_grades` → 成绩状态 `locked`，审计编号。
+2. `admin.publish_grades` → 成绩状态 `published`，本教学班选课记录转 `completed`，审计编号。
+3. 预期：`student.grades` 出现该课程及最终成绩，状态为“已发布”，选课状态为“已完成”。
 
 ### 4.6 学生：查看最终成绩
 
-1. 学生 → “我的成绩”（或工作台“最近成绩”）。
+1. 调用 `student.grades` 查询本人成绩。
 2. 预期：总评=平时×40%+期末×60%（按实际权重），绩点与 [data-model-and-rules.md](data-model-and-rules.md) 第 5 节一致；例如 89.60 → 绩点 3.70。
-3. 查看课表：“我的课表”应显示排课信息（如周一第 1–2 节、B201、1–16 周、任课教师）。
+3. 调用 `student.timetable` 应包含排课信息（如周一第 1–2 节、B201、1–16 周、任课教师）。
 4. 学生无法再直接修改成绩；如需更正，教师/管理员走 `grade_change` 申请，不能绕开状态机直接改库。
 
 ### 4.7 负向与边界验收建议
@@ -137,15 +137,15 @@ $env:ACADEMIC_AUTO_START_DATABASE = "false"
 
 ## 5. 与文档/接口的一致性检查
 
-- 修改 Facade 方法/参数后：跑 `academic_http/tests`，并检查 `GET /api/routes` 的目录输出；同步更新 [api-reference.md](../api-reference.md)。
-- 修改 DTO 字段后：跑 HTTP codec tests 和受影响的后端集成 tests；检查前端调用字段（DTO 字段名是 JSON 契约）。
+- 修改 Facade 方法/参数后：跑 `academic_http/tests`，并检查 `GET /api/routes` 的目录输出；同步更新 [api-reference.md](../../api-reference.md)。
+- 修改 DTO 字段后：跑 HTTP codec tests 和受影响的后端集成 tests；检查调用方字段（DTO 字段名是 JSON 契约）。
 - 修改 schema 后：跑 `test_schema.py` 和所有相关集成测试；同时确认 `schema_meta`/初始化路径和备份恢复演练。
 - 修改业务规则后：必须同时有 domain 单测（对应 `tests/domain/`）和至少一个 application/集成用例证明端到端效果。
 
 ## 6. 尚未自动化/需要注意的覆盖边界
 
 - 当前没有 CI 配置文件；自动测试是本地命令，真实 WKGDB 集成默认跳过。交接后建议在专用测试机/隔离库上加 CI 或定时验证。
-- 仓库的 88 + 32 个测试不覆盖 `frontend/` 和 `desktop/` 的浏览器/窗口/打包行为；打包版需要按根 README 的桌面流程另行冒烟。
+- 这里的 88 + 32 个测试只覆盖后端和 HTTP 网关；其他层的验证不在本手册范围内。
 - 主流程已手工走通，但不要将这次演示用数据库当作可重复测试 fixture；测试 fixture 应自行建库/清理。
 - 并发性能、跨进程访问和多实例共享会话不是当前自动测试重点；设计上当前是单进程模块化单体，会话在进程内存。
 - 长周期留存清理、真实生产规模的报表准确性需要上线前用备份副本另做数据验收；代码层已有单测/集成覆盖的规则以测试文件为准。

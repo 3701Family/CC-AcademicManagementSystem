@@ -158,7 +158,7 @@ export async function render(ctx) {
 
 ## 4. 添加一个报表页
 
-1. 新建 `pages/reporting/<name>.js`，写 `config(facade)` 并同时导出 `render` / `renderAdmin`（如果需要管理端别名），可照抄 [top-courses.js](../../frontend/js/pages/reporting/top-courses.js)。
+1. 新建 `pages/reporting/<name>.js`，写 `config(facade)` 并同时导出 `render` / `renderAdmin`（如果需要管理端别名），可照抄 [top-courses.js](../../../frontend/js/pages/reporting/top-courses.js)。
 2. `renderReportPage` 的 config 关键键：
 
 | 键 | 用途 |
