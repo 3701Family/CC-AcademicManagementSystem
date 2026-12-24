@@ -104,13 +104,18 @@ def _class_dto(row: dict[str, Any]) -> ClassGroupDTO:
 
 
 def _teacher_dto(row: dict[str, Any]) -> TeacherDTO:
+    college_name = row.get("college_name")
     return TeacherDTO(
         teacher_id=int(row["teacher_id"]),
         person_id=int(row["person_id"]),
         full_name=row.get("full_name"),
         employee_no=str(row["employee_no"]),
         title=row.get("title"),
-        department=row.get("department"),
+        college_id=(
+            int(row["college_id"]) if row.get("college_id") is not None else None
+        ),
+        college_name=college_name,
+        department=college_name or row.get("legacy_department"),
         hire_date=to_date(row.get("hire_date")),
         status=str(row["status"]),
     )
@@ -248,7 +253,7 @@ class OrganizationQueryService(BaseQueryService):
 
     def list_teachers(self, request: TeacherQueryRequest) -> PageResult[TeacherDTO]:
         rows, total = OrganizationRepository(self._uow).list_teacher_rows(
-            request.page, request.keyword, request.status
+            request.page, request.keyword, request.status, request.college_id
         )
         return PageResult.of([_teacher_dto(row) for row in rows], total, request.page)
 

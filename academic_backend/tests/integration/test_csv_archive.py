@@ -77,10 +77,10 @@ def _full_archive_files(suffix: str) -> list[tuple[str, str]]:
         [[f"CS{suffix}", f"ZIDC-{suffix}", "辅导员"]],
     )
     files["teachers"] = _csv_text(
-        ["employee_no", "person_id_number", "title", "department"],
+        ["employee_no", "person_id_number", "title", "college_code"],
         [
-            [f"TE1{suffix}", f"ZIDT-{suffix}", "讲师", "计算机学院"],
-            [f"TE2{suffix}", f"ZIDA-{suffix}", "助教", "计算机学院"],
+            [f"TE1{suffix}", f"ZIDT-{suffix}", "讲师", f"CC{suffix}"],
+            [f"TE2{suffix}", f"ZIDA-{suffix}", "助教", f"CC{suffix}"],
         ],
     )
     files["students"] = _csv_text(

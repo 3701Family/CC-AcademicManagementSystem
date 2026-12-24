@@ -56,10 +56,11 @@ _EXPORT_SQL: dict[str, str] = {
     "teachers": """
         SELECT t.teacher_id, t.employee_no, t.person_id,
                p.full_name, p.id_number AS person_id_number,
-               p.email AS person_email, t.title, t.department,
+               p.email AS person_email, t.title, c.college_code,
                t.hire_date, t.status
         FROM teacher t
         JOIN person p ON p.person_id = t.person_id
+        LEFT JOIN college c ON c.college_id = t.college_id
         ORDER BY t.teacher_id
     """,
     "students": """

@@ -320,6 +320,57 @@ class ClassroomReservationIntegrationTestCase(unittest.TestCase):
         self.assertEqual(occupied.remaining_seats, 0)
         self.assertFalse(occupied.available)
 
+    def test_whole_room_needs_empty_slot_and_uses_actual_capacity(self) -> None:
+        # 容量由教室数据的 capacity 决定：后端不设 100 等硬性上限。
+        room = self._new_classroom("F", capacity=250)
+        first = self.backend.student.apply_classroom_reservation(
+            self.student["token"],
+            ClassroomReservationApplyRequest(
+                classroom_id=room,
+                semester_id=self.semester_id,
+                reservation_date=self.booking_date,
+                start_period=15,
+                end_period=16,
+                purpose="先到先得的自习座位",
+                requested_seats=1,
+            ),
+        )
+        with self.assertRaises(ConflictError) as raised:
+            self.backend.counselor.apply_classroom_reservation(
+                self.counselor["token"],
+                ClassroomReservationApplyRequest(
+                    classroom_id=room,
+                    semester_id=self.semester_id,
+                    reservation_date=self.booking_date,
+                    start_period=15,
+                    end_period=16,
+                    purpose="占用已有预约教室的整间活动",
+                    whole_room=True,
+                ),
+            )
+        self.assertGreaterEqual(
+            int(raised.exception.details.get("occupied_reservations")), 1
+        )
+        self.backend.student.cancel_classroom_reservation(
+            self.student["token"],
+            ClassroomReservationCancelRequest(reservation_id=int(first.resource_id)),
+        )
+        whole = self.backend.counselor.apply_classroom_reservation(
+            self.counselor["token"],
+            ClassroomReservationApplyRequest(
+                classroom_id=room,
+                semester_id=self.semester_id,
+                reservation_date=self.booking_date,
+                start_period=15,
+                end_period=16,
+                purpose="教室完全空闲后的整间活动",
+                whole_room=True,
+            ),
+        )
+        self.assertEqual(whole.status, "pending")
+        self.assertEqual(whole.data.get("requested_seats"), 250)
+        self.assertTrue(whole.data.get("whole_room"))
+
     def test_new_teaching_schedule_auto_cancels_reservation_priority(self) -> None:
         room = self._new_classroom("D", capacity=12)
         applied = self.backend.teacher.apply_classroom_reservation(

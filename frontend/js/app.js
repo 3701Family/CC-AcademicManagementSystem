@@ -692,6 +692,7 @@ class AcademicApp {
           placeholder: false,
           options,
           default: session.semester ? String(session.semester.semester_id) : options[0].value,
+          searchable: true,
           span: "all",
         },
       ],

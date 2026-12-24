@@ -220,7 +220,7 @@ _DATASETS: dict[str, _DatasetSpec] = {
             "person_id_number",
             "person_email",
             "title",
-            "department",
+            "college_code",
             "hire_date",
             "status",
         ),
@@ -231,7 +231,7 @@ _DATASETS: dict[str, _DatasetSpec] = {
             "person_id_number",
             "person_email",
             "title",
-            "department",
+            "college_code",
             "hire_date",
         ),
         required_columns=("employee_no",),
@@ -1118,14 +1118,23 @@ class CsvTransferService:
         if employee_no in lookups.teachers_by_employee_no:
             return self._duplicate(mode, "employee_no", "工号已存在")
         person_id = self._resolve_person(row, lookups)
+        college_code = _optional_text(row, "college_code")
+        college_id: int | None = None
+        if college_code:
+            college_id = lookups.colleges_by_code.get(college_code)
+            if college_id is None:
+                raise _RowError("college_code", "学院不存在")
+        # 兼容旧 CSV 的 department 文本：只做学院名称/编码唯一匹配，不再写自由文本。
+        legacy_department = _optional_text(row, "department")
         result = self._organization.create_teacher(
             token,
             CreateTeacherRequest(
                 person_id=person_id,
                 employee_no=employee_no,
                 title=_optional_text(row, "title"),
-                department=_optional_text(row, "department"),
+                department=legacy_department if college_id is None else None,
                 hire_date=_date_value(row, "hire_date", "入职日期"),
+                college_id=college_id,
             ),
         )
         teacher_id = int(result.resource_id)

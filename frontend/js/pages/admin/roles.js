@@ -34,7 +34,7 @@ export async function render(ctx) {
           ],
           default: "grant",
         },
-        { name: "permission_code", label: "权限", type: "select", required: true, placeholder: "请选择权限", options: permissionOptions, span: "all" },
+        { name: "permission_code", label: "权限", type: "select", required: true, placeholder: "请选择权限", options: permissionOptions, searchable: true, span: "all" },
       ],
       intro: html`<div class="callout warning">${icon("warning", 16)}<div>授予或撤销角色权限属于敏感操作，会记录审计。请确认权限编码与业务影响；后端仍会始终执行权限校验。</div></div>`,
       submitText: "确认执行",

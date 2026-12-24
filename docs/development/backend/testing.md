@@ -20,11 +20,13 @@ python -m unittest discover -s academic_http/tests -p "test_*.py" -v
 python -m unittest discover -s academic_backend/tests/domain -p "test_*.py" -v
 ```
 
-当前静态统计：**后端测试方法 127 个，HTTP 网关测试方法 35 个**。不同环境会按下面的条件跳过部分用例，因此“运行了多少”可能少于 127。
+当前静态统计：**后端测试方法 130 个，HTTP 网关测试方法 35 个**。不同环境会按下面的条件跳过部分用例，因此“运行了多少”可能少于 130。
 
 2026-12-24 的 CSV ZIP 批量导入变更验证：在隔离的内嵌 WKGDB 上，后端完整套件 **105 个测试通过**；HTTP 网关完整套件 **35 个测试通过**。其中新增 ZIP 解析单测 11 个、真实数据库集成测试 6 个、HTTP/base64 相关测试 3 个；没有使用开发机上的演示数据库。
 
 同日的 AI 总结、教室预约、行政班课程分配变更验证：在隔离的内嵌 WKGDB（空数据目录、独立空闲端口）上，后端完整套件 **127 个测试通过**；HTTP 网关完整套件 **35 个测试通过**。新增 AI 客户端单测 5 个、AI 三角色集成测试 5 个、教室预约集成测试 4 个、行政班课程分配集成测试 6 个、教室预约领域规则单测 2 个；均未使用开发机演示数据库，临时目录已清理。
+
+后续修正验证（教师所属院系外键、整间活动独占规则、教室容量无硬上限）：在隔离的内嵌 WKGDB 上，后端完整套件 **130 个测试通过**，HTTP 网关 **35 个测试通过**。新增教师学院外键/旧文本兼容测试 1 个、教师 CSV `college_code` 关联测试 1 个、整间活动需完全空档且 250 人实际容量测试 1 个。另在独立临时库模拟了 schema 2 → 3 迁移：旧 `teacher.department` 文本匹配学院后回填 `college_id`，未匹配文本保留在 `legacy_department`，并验证数据库外键对非法 `college_id` 返回 `23503`；未使用或修改开发机演示数据库。
 
 ## 2. 环境开关与隔离要求
 
@@ -79,16 +81,16 @@ $env:ACADEMIC_AUTO_START_DATABASE = "false"
 | `tests/domain/test_reporting_rules.py` | 分数段、阈值、预警、奖学金、饱和度/利用率 |
 | `tests/integration/test_academic.py` | 选课/退课/成绩/发布/修改申请/评价等完整用例 |
 | `tests/integration/test_identity.py` | 登录、注册/角色申请、审批、RBAC、审计 |
-| `tests/integration/test_organization.py` | 组织、人员档案、学生归属/辅导员负责 |
+| `tests/integration/test_organization.py` | 组织、人员档案、学生归属/辅导员负责；教师所属院系外键、学院筛选、旧 department 唯一匹配兼容与非法学院拒绝 |
 | `tests/integration/test_teaching.py` | 课程、先修、学期、开课、排课、教师聘任 |
 | `tests/integration/test_reporting.py` | 报表、统计口径、辅导员范围等 |
 | `tests/integration/test_system.py` | 配置、阈值、清理、备份接口/权限等 |
 | `tests/integration/test_db_access.py`、`test_schema.py` | DB 访问与 schema 初始化/约束 |
 | `tests/integration/test_embedded_database.py` | 内嵌 WKGDB 自动启动/停止 |
-| `tests/integration/test_csv_transfer.py` | 15 个 CSV 数据集导入导出、模板、重复模式、权限 |
+| `tests/integration/test_csv_transfer.py` | 15 个 CSV 数据集导入导出、模板、重复模式、权限；教师 CSV 通过 `college_code` 写入学院外键 |
 | `tests/integration/test_csv_archive.py` | 全部 15 个数据集打包 ZIP 后合并导入、逐文件汇总、重复模式、坏文件继续、非管理员/坏模式拒绝 |
 | `tests/integration/test_ai_summary.py` | 学生/教师/辅导员 AI 总结的数据范围、上下文脱敏、审计、管理员纯角色不能冒用 |
-| `tests/integration/test_classroom_reservation.py` | 按座位与整间申请、待审/已批占用座位、容量冲突、审核/取消及权限、教学排课优先与新增排课自动取消预约 |
+| `tests/integration/test_classroom_reservation.py` | 按座位与整间申请、待审/已批占用座位、容量冲突、整间活动必须无任何占用/教学任务、250 人实际容量不设 100 硬上限、审核/取消及权限、教学排课优先与新增排课自动取消预约 |
 | `tests/integration/test_class_course_assignment.py` | 按行政班全员自动选课、多教学班、已有选课/已退课、容量整体回滚、管理员权限、学生自选课时间冲突 |
 | `academic_http/tests/test_codec.py`、`test_router.py`、`test_server.py` | HTTP 网关编解码、路由、认证、body 限制、CSV 文件接口、CORS |
 
@@ -155,7 +157,7 @@ $env:ACADEMIC_AUTO_START_DATABASE = "false"
 ## 6. 尚未自动化/需要注意的覆盖边界
 
 - 当前没有 CI 配置文件；自动测试是本地命令，真实 WKGDB 集成默认跳过。交接后建议在专用测试机/隔离库上加 CI 或定时验证。
-- 这里的 127 + 35 个测试只覆盖后端和 HTTP 网关；其他层的验证不在本手册范围内。
+- 这里的 130 + 35 个测试只覆盖后端和 HTTP 网关；其他层的验证不在本手册范围内。
 - 主流程已手工走通，但不要将这次演示用数据库当作可重复测试 fixture；测试 fixture 应自行建库/清理。
 - 并发性能、跨进程访问和多实例共享会话不是当前自动测试重点；设计上当前是单进程模块化单体，会话在进程内存。
 - 长周期留存清理、真实生产规模的报表准确性需要上线前用备份副本另做数据验收；代码层已有单测/集成覆盖的规则以测试文件为准。

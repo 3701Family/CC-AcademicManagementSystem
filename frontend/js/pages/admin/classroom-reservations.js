@@ -109,7 +109,7 @@ export async function render(ctx) {
     pageSize: 10,
     filters: [
       { name: "status", label: "审核状态", type: "select", options: STATUS_OPTIONS, placeholder: "全部状态" },
-      { name: "classroom_id", label: "教室", type: "select", valueType: "number", options: classroomOptions, placeholder: "全部教室" },
+      { name: "classroom_id", label: "教室", type: "select", valueType: "number", options: classroomOptions, placeholder: "全部教室", searchable: true },
       { name: "reservation_date", label: "预约日期", type: "date" },
       { name: "reservation_id", label: "预约编号", type: "number", placeholder: "例如 12" },
     ],

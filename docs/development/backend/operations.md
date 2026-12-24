@@ -62,10 +62,10 @@ python -m academic_backend init-db `
 行为：
 
 1. 解析配置；按需启动内嵌 WKGDB。
-2. `SchemaManager.initialize()` 幂等建 38 张表；`seed_identity_defaults()` 写入内置角色/权限。既有 schema 1 数据库会补建 `class_course_assignment`、`classroom_reservation`，并把 `schema.version` 原地升级为 2（不删改旧表数据）。
+2. `SchemaManager.initialize()` 幂等建 38 张表；`seed_identity_defaults()` 写入内置角色/权限。既有 schema 数据库会自动补建缺失表和索引，并把 `schema.version` 原地升级到 3（不删改旧表数据）：1→2 补建 `class_course_assignment`、`classroom_reservation`；2→3 将 `teacher.department` 自由文本改名为 `legacy_department`，新增 `teacher.college_id` 外键（需分两步 `ADD COLUMN` + `ADD CONSTRAINT`，WKGDB 不支持 ALTER 内联 REFERENCES），按学院名称/编码回填，匹配不到的旧文本保留且 `college_id` 为空。
 3. `ensure_admin()` 校验用户名/口令策略；若同名账号已存在且是有效 admin，则返回原 account_id（不会重置口令）；若账号存在但不是 admin，则报业务规则错误。
 4. 结束后关闭本次 DB 客户端并停止自己启动的内嵌实例。
-5. 打印 `{status:"initialized", schema_version:2, admin_account_id:...}`。
+5. 打印 `{status:"initialized", schema_version:3, admin_account_id:...}`。
 
 **不要**在已有数据的生产库随意重复执行 `init-db` 来“重置管理员”；它不会重置已有 admin 的口令。忘记口令应通过已登录的管理员在账号管理中重置。
 

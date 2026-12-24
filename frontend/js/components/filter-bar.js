@@ -1,5 +1,6 @@
 import { html, renderHtml } from "../core/dom.js";
 import { icon } from "./icon.js";
+import { enhanceSearchableSelects, resetSearchableSelects, searchableSelectHtml } from "./searchable-select.js";
 
 function normalizeOptions(options = []) {
   return options.map((option) =>
@@ -13,6 +14,23 @@ function renderFilterField(field, current) {
   const value = current ?? "";
   const id = `filter-${field.name}`;
   if (field.type === "select") {
+    if (field.searchable) {
+      return html`
+        <div class="filter-field">
+          <label for="${id}">${field.label}</label>
+          ${searchableSelectHtml({
+            id,
+            name: field.name,
+            options: typeof field.options === "function" ? field.options() : field.options,
+            value: current ?? "",
+            placeholder: field.placeholder ?? "全部",
+            searchPlaceholder: field.searchPlaceholder ?? `搜索${field.label}`,
+            allowEmptyOption: true,
+            ariaLabel: field.label,
+          })}
+        </div>
+      `;
+    }
     return html`
       <div class="filter-field">
         <label for="${id}">${field.label}</label>
@@ -56,6 +74,7 @@ export function createFilterBar({ fields = [], values = {}, onSubmit, onReset, a
       <button class="btn btn-primary btn-sm" type="submit">${icon("search", 14)}查询</button>
     </div>
   `);
+  enhanceSearchableSelects(form);
   const getValues = () => {
     const data = new FormData(form);
     const result = {};
@@ -74,6 +93,7 @@ export function createFilterBar({ fields = [], values = {}, onSubmit, onReset, a
       if (input.tagName === "SELECT") input.selectedIndex = 0;
       else input.value = "";
     });
+    resetSearchableSelects(form);
     if (onReset) onReset();
     else onSubmit?.({});
   });

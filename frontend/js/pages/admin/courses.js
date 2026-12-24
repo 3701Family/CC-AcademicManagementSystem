@@ -97,7 +97,7 @@ async function managePrerequisites(row, ctx, courseOptions) {
       title: "添加先修课程",
       subtitle: `为「${row.course_name}」设置一项先修要求。`,
       fields: [
-        selectField("先修课程", "prerequisite_course_id", options, { valueType: "number", placeholder: "请选择先修课程", span: "all" }),
+        selectField("先修课程", "prerequisite_course_id", options, { valueType: "number", placeholder: "请选择先修课程", searchable: true, span: "all" }),
         {
           name: "min_score",
           label: "最低合格成绩",
@@ -137,7 +137,7 @@ export async function render(ctx) {
     idKey: "course_id",
     filters: [
       { name: "keyword", label: "课程名称 / 编码", type: "search", placeholder: "输入课程名称或编码" },
-      { name: "college_id", label: "开课学院", type: "select", valueType: "number", placeholder: "全部学院", options: collegeOptions },
+      { name: "college_id", label: "开课学院", type: "select", valueType: "number", placeholder: "全部学院", options: collegeOptions, searchable: true },
       { name: "status", label: "状态", type: "select", placeholder: "全部状态", options: [{ value: "active", label: "正常" }, { value: "inactive", label: "停用" }] },
     ],
     columns: [
@@ -160,7 +160,7 @@ export async function render(ctx) {
       fields: [
         textField("课程编码", "course_code", { placeholder: "例如 CS101" }),
         textField("课程名称", "course_name", { placeholder: "例如 程序设计基础" }),
-        selectField("开课学院", "college_id", collegeOptions, { valueType: "number", placeholder: "请选择学院" }),
+        selectField("开课学院", "college_id", collegeOptions, { valueType: "number", placeholder: "请选择学院", searchable: true }),
         { name: "credits", label: "学分", type: "decimal", required: true, min: 0.5, max: 30, step: "0.5", default: 3, suffix: "学分" },
         numberField("总学时", "total_hours", { min: 1, max: 400, default: 32 }),
         { name: "course_type", label: "课程类型", type: "text", required: false, placeholder: "例如 专业必修 / 公共选修" },

@@ -113,13 +113,14 @@ async function openAssignDialog(ctx, reload) {
     subtitle: "选择行政班和一个或多个教学班；后端会为班级在读学生自动选课",
     size: "xl",
     fields: [
-      { name: "class_id", label: "行政班", type: "select", required: true, placeholder: "请选择行政班", options: activeClassOptions, span: "all" },
+      { name: "class_id", label: "行政班", type: "select", required: true, placeholder: "请选择行政班", options: activeClassOptions, searchable: true, span: "all" },
       {
         name: "offering_ids",
         label: "教学班（可多选）",
         type: "checkboxes",
         required: true,
         options: eligibleOfferingOptions,
+        searchable: true,
         span: "all",
         help: "只列出未取消、未结束且所属学期未归档的教学班。一次提交会按一个事务处理：任一教学班容量不足或状态不合法时整批回滚。",
       },
@@ -163,9 +164,9 @@ export async function render(ctx) {
       { key: "assign", label: "分配课程", icon: "user-plus", tone: "primary", handler: ({ ctx: actionCtx, reload }) => openAssignDialog(actionCtx, reload) },
     ],
     filters: [
-      { name: "class_id", label: "行政班", type: "select", valueType: "number", options: classOptions, placeholder: "全部行政班" },
-      { name: "offering_id", label: "教学班", type: "select", valueType: "number", options: offeringOptions, placeholder: "全部教学班" },
-      { name: "semester_id", label: "学期", type: "select", valueType: "number", options: semesterOptions, placeholder: "全部学期" },
+      { name: "class_id", label: "行政班", type: "select", valueType: "number", options: classOptions, placeholder: "全部行政班", searchable: true },
+      { name: "offering_id", label: "教学班", type: "select", valueType: "number", options: offeringOptions, placeholder: "全部教学班", searchable: true },
+      { name: "semester_id", label: "学期", type: "select", valueType: "number", options: semesterOptions, placeholder: "全部学期", searchable: true },
     ],
     columns: [
       {

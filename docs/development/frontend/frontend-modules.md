@@ -40,11 +40,12 @@
 | 文件 | 导出 / 职责 |
 | --- | --- |
 | `app-shell.js` | `createAppShell(app)`：拼装侧栏/顶栏/维护横幅/页面滚动区 `#page-scroll`、`#page-content`；返回 `{element, sidebar, topbar, pageScroll, pageContent, update,destroy,...}`。监听维护横幅按钮 → 备份页或 refreshHealth；backdrop 关侧栏。 |
-| `sidebar.js` | `createSidebar(app)`：品牌头、`data-sidebar-scroll`、底部“本地离线资源 v1.0”（写死）；用 `getMenu` 渲染；`activeFor` 支持详情页高亮；分组展开状态 localStorage `academic.nav.groups.v1`；点击 `app.navigate(route)`；返回带 `.refresh()` 的 aside。 |
+| `sidebar.js` | `createSidebar(app)`：品牌头、`data-sidebar-scroll`、底部“本地离线资源 v{app.config.version}”（浏览器模式回退 1.1.1）；用 `getMenu` 渲染；`activeFor` 支持详情页高亮；分组展开状态 localStorage `academic.nav.groups.v1`；点击 `app.navigate(route)`；返回带 `.refresh()` 的 aside。 |
 | `topbar.js` | `createTopbar(app)` / `updateTopbar(el,app)`：标题/角色工作空间、当前学期 chip（无权限禁用；`teaching.semester.manage` 可开切换器）、健康 pill、主题/密度/任务中心按钮、用户下拉（个人中心/任务中心/退出）。document click 关闭下拉，`element._cleanup` 供 shell.destroy 调用。 |
-| `form-panel.js` | `openFormDialog({title,subtitle,fields,initial,...onSubmit,allowInMaintenance})` → Promise；`formField(label,name,type,extra)` 辅助。字段渲染/校验/收集、字段错误、错误横幅、提交锁、Enter 提交（原生 form submit）。 |
+| `form-panel.js` | `openFormDialog({title,subtitle,fields,initial,...onSubmit,allowInMaintenance})` → Promise；`formField(label,name,type,extra)` 辅助。字段渲染/校验/收集、字段错误、错误横幅、提交锁、Enter 提交（原生 form submit）。`type:"select"/"checkboxes"` 加 `searchable:true` 会渲染搜索式单选/多选，并在 openOverlay 后 `enhanceSearchableSelects`；选项保留 `keywords`。 |
 | `data-table.js` | `renderDataTable({columns,rows,loading,emptyTitle,emptyDescription,rowKey,onRowClick,rowClass,tableClass})` 返回 `.table-wrap`；loading 骨架、空态、列 render、行点击排除按钮/链接/输入等。 |
-| `filter-bar.js` | `createFilterBar({fields,values,onSubmit,onReset,actions})` 返回 `{element,getValues,form}`；字段支持 text/search/select/date/number；空值不提交；重置清空后回调。 |
+| `filter-bar.js` | `createFilterBar({fields,values,onSubmit,onReset,actions})` 返回 `{element,getValues,form}`；字段支持 text/search/select/date/number，select 加 `searchable:true` 走搜索式单选；空值不提交；重置清空 native 与 searchable 值后回调。 |
+| `searchable-select.js` | v1.1.1 新增（18 个组件中的共享选择器）：`searchableSelectHtml(...)`、`enhanceSearchableSelects(root)`、`getSearchableSelectValue`、`resetSearchableSelects`、`setSearchableSelectValues`、`closeOpenSearchSelectMenu`。搜索式单选/多选；菜单挂 body 固定定位、键盘/ARIA、隐藏 input 兼容 FormData、80 个可见匹配上限。详见架构 §17.2。 |
 | `chart-card.js` | `createChartCard({...})` → `{element,setMode,refresh,destroy}`；bar/pie/table 切换、PNG 导出、主题响应、ResizeObserver、ECharts 懒加载、重试、空态。详见架构文档 §11。 |
 | `confirm-dialog.js` | `confirmAction({title,message,details,confirmText,cancelText,danger,iconName,requireReason,reasonLabel,allowInMaintenance,...})` → `{reason}` 或 `null`；危险操作二次确认；共用 overlay；默认提交按钮带 `data-write`，`allowInMaintenance` 可豁免。 |
 | `detail-drawer.js` | `openDrawer({title,subtitle,body,footer,...})`：详情抽屉（不占 PageStack）；用于只读详情/快速查看。 |
@@ -119,14 +120,14 @@
 
 | 文件 | 路由 | 主要职责 / API |
 | --- | --- | --- |
-| `admin-kit.js` | 非路由工具 | `renderAdminList(config)` 管理列表框架（筛选、分页、URL query、骨架、错误重试、新建弹窗、行/头部 action、`ctx.refresh`）；`fetchAdminOptions(ctx,kind)` 选项来源（colleges、majors、classes、persons、teachers、counselors、students、courses、classrooms、offerings、semesters、accounts、roles、permissions）；`fetchAllAdmin`（默认最多 10 页×200）；`filterPayload`；`textField/selectField/numberField/actionButton`。详见 [维护指南](frontend-work-guide.md#admin-list)。 |
+| `admin-kit.js` | 非路由工具 | `renderAdminList(config)` 管理列表框架（筛选、分页、URL query、骨架、错误重试、新建弹窗、行/头部 action、`ctx.refresh`）；`fetchAdminOptions(ctx,kind)` 选项来源（colleges、majors、classes、persons、teachers、counselors、students、courses、classrooms、offerings、semesters、accounts、roles、permissions），options 追加 `keywords`（名称/编码等，供搜索）；`fetchAllAdmin`（默认最多 10 页×200）；`filterPayload`；`textField/selectField/numberField/actionButton`。详见 [维护指南](frontend-work-guide.md#admin-list)。 |
 | `colleges.js` | `admin.colleges` | 学院列表/筛选/新建 `create_college`。 |
 | `majors.js` | `admin.majors` | 专业列表/新建 `create_major`；学院下拉。 |
 | `classes.js` | `admin.classes` | 班级列表/筛选/新建 `create_class`；`get_class` 详情抽屉（学院/专业/年级/预计毕业/辅导员）。 |
 | `persons.js` | `admin.persons` | 人员列表/筛选/新建 `create_person`；`get_person` 详情；编辑 `update_person`（姓名/性别/出生日期/电话/邮箱/证件号）。 |
 | `students.js` | `admin.students` | 学生列表/筛选/新建 `create_student`（人员、学号、专业、入学年份、初始班级、学籍状态）；点击进入详情。 |
 | `student-detail.js` | `admin.student-detail` | 学生综合档案：`get_student_profile` + `get_student_affiliation` + 班级归属记录；`update_student_status`（按状态迁移表生成可选项+必填原因）；`change_student_class`（仅同专业、active、非当前班级）；`get_class` 下拉。 |
-| `teachers.js` | `admin.teachers` | 教师列表/筛选/新建 `create_teacher`。 |
+| `teachers.js` | `admin.teachers` | 教师列表/按状态、关键词或 `college_id` 搜索式筛选/新建 `create_teacher`；列表显示 `college_name`（兼容回退 `department`），表单提交外键 `college_id`（不再写 department 自由文本），人员与学院均为搜索式下拉。 |
 | `counselors.js` | `admin.counselors` | 辅导员列表/筛选/新建 `create_counselor`；分配班级（选班级+原因，`assign_counselor`）；查看班级带班关系（`list_counselor_assignments`）。 |
 | `courses.js` | `admin.courses` | 课程列表/筛选/新建 `create_course`；`get_course` 详情；先修关系查询 `list_prerequisites` + 新增 `add_prerequisite`（选择先修课程与最低成绩）。 |
 | `classrooms.js` | `admin.classrooms` | 教室列表/筛选/新建 `create_classroom`。 |

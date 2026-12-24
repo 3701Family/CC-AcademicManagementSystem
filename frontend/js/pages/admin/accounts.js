@@ -156,7 +156,7 @@ export async function render(ctx) {
       subtitle: "账号关联到已有人员档案；用户名创建后作为登录标识。",
       size: "wide",
       fields: [
-        selectField("关联人员", "person_id", personOptions, { valueType: "number", placeholder: "请选择人员", span: "all" }),
+        selectField("关联人员", "person_id", personOptions, { valueType: "number", placeholder: "请选择人员", searchable: true, span: "all" }),
         textField("用户名", "username", { placeholder: "字母、数字或下划线", autocomplete: "off" }),
         { name: "password", label: "初始密码", type: "password", required: true, autocomplete: "new-password", placeholder: "请设置符合策略的初始密码" },
         {

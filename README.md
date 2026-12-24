@@ -28,7 +28,8 @@
 - `frontend/js/pages/`：登录/注册/首次初始化、工作台、学生、教师、辅导员、管理员、报表中心与系统运维页面。
 - `frontend/js/pages/reporting/`：选课、饱和度、教师授课、教师工作量、教室占用、Top N 课程与导出任务。
 - `frontend/js/pages/system/`：系统状态、配置、阈值、冷备/校验/恢复、数据清理与清理批次。
-- `frontend/js/pages/admin/csv-transfer.js`：15 个管理员基础数据集的 CSV 导出、模板下载、文件上传导入与粘贴导入。
+- `frontend/js/pages/admin/csv-transfer.js`：15 个管理员基础数据集的 CSV 导出、模板下载、单文件上传/粘贴导入，以及 ZIP 批量导入与逐文件结果。
+- `frontend/js/components/searchable-select.js`：院系、专业、班级、课程、教学班、教师/人员、教室、学期、权限等实体统一使用搜索式下拉（单选/多选），不再用原生下拉或平铺多选框选择大量实体。
 - `frontend/js/charts/` 与 `frontend/assets/vendor/echarts/`：本地 ECharts 适配、图表注册与离线资源。
 
 浏览器开发预览（将 `frontend/js/config.js` 中的 `apiBaseUrl` 指向已启动的后端）：

@@ -3,6 +3,7 @@ import { periodLabel, weekdayLabel } from "../../core/formatter.js";
 import { icon } from "../../components/icon.js";
 import { renderDataTable } from "../../components/data-table.js";
 import { openFormDialog } from "../../components/form-panel.js";
+import { enhanceSearchableSelects, getSearchableSelectValue, searchableSelectHtml } from "../../components/searchable-select.js";
 import { openDrawer } from "../../components/detail-drawer.js";
 import { statusBadge } from "../../components/status-badge.js";
 import { emptyState } from "../../components/empty-state.js";
@@ -57,9 +58,17 @@ export async function render(ctx) {
         <div class="grade-toolbar">
           <div class="flex items-center wrap gap-10" style="gap:10px">
             <label for="schedule-offering" class="field-label" style="margin:0">选择教学班</label>
-            <select class="select" id="schedule-offering" data-offering-select style="width:min(520px,70vw)">
-              ${offeringOptions.map((option) => html`<option value="${option.value}" ${Number(option.value) === Number(selectedId) ? "selected" : ""}>${option.label}</option>`)}
-            </select>
+            ${searchableSelectHtml({
+              id: "schedule-offering",
+              name: "offering_id",
+              options: offeringOptions,
+              value: selectedId ?? "",
+              placeholder: "搜索并选择教学班",
+              searchPlaceholder: "搜索课程、班号、学期或教学班编号",
+              allowEmptyOption: false,
+              ariaLabel: "选择教学班",
+              extraClass: "search-select-inline",
+            })}
           </div>
           <button class="btn btn-secondary btn-sm" type="button" data-schedules-refresh>${icon("refresh", 14)}刷新排课</button>
         </div>
@@ -68,7 +77,8 @@ export async function render(ctx) {
       </div>
     </section>
   `);
-  const select = root.querySelector("[data-offering-select]");
+  enhanceSearchableSelects(root);
+  const select = root.querySelector('[data-searchable-select][data-name="offering_id"]');
   const host = root.querySelector("[data-schedules-host]");
   const summaryHost = root.querySelector("[data-offering-summary]");
   const selectedOffering = () => offeringItems.find((item) => Number(item.offering_id) === Number(selectedId));
@@ -138,8 +148,8 @@ export async function render(ctx) {
     }
   }
 
-  select.addEventListener("change", () => {
-    selectedId = Number(select.value);
+  select.addEventListener("search-select-change", () => {
+    selectedId = Number(getSearchableSelectValue(select) || 0);
     schedules = [];
     ctx.setQuery({ offering_id: String(selectedId) });
     load(true);
@@ -168,7 +178,7 @@ export async function render(ctx) {
       subtitle: `${offering?.course_name || ""} · ${offering?.section_no || ""} 班`,
       size: "wide",
       fields: [
-        selectField("上课教室", "classroom_id", classroomOptions, { valueType: "number", placeholder: "请选择教室", span: "all" }),
+        selectField("上课教室", "classroom_id", classroomOptions, { valueType: "number", placeholder: "请选择教室", searchable: true, span: "all" }),
         selectField("星期", "weekday", WEEKDAYS, { valueType: "number", placeholder: false, default: "1" }),
         numberField("开始节次", "start_period", { min: 1, max: 20, default: 1 }),
         numberField("结束节次", "end_period", { min: 1, max: 20, default: 2, validate: (value, { raw }) => (Number(value) >= Number(raw.start_period) ? "" : "结束节次不能早于开始节次") }),
@@ -210,7 +220,7 @@ export async function render(ctx) {
       title: "按教室查看课表",
       subtitle: "选择教室与可选星期，查看当前学期的教室课表。",
       fields: [
-        selectField("教室", "classroom_id", classroomOptions, { valueType: "number", placeholder: "请选择教室", span: "all" }),
+        selectField("教室", "classroom_id", classroomOptions, { valueType: "number", placeholder: "请选择教室", searchable: true, span: "all" }),
         { name: "weekday", label: "星期（选填）", type: "select", required: false, valueType: "number", placeholder: "全部星期", options: WEEKDAYS, span: "all" },
       ],
       submitText: "查询教室课表",

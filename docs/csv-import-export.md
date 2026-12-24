@@ -28,6 +28,8 @@ CSV 功能只改后端，同时提供 Python 原生 Facade 接口和 HTTP 接口
 
 导入账号、教师、学生和辅导员时，人员通过 `person_id`、`person_id_number`（身份证号）、`person_email` 或 `person_full_name`/`full_name` 关联。导出文件会同时带这些人员字段。人员引用可以按身份证号或邮箱跨库生效。
 
+教师所属院系是外键，模板与导出使用 `college_code` 引用 `colleges` 中已存在的学院（教师表 `college_id → college.college_id`）；旧版 CSV 仍带 `department` 文本时，仅在能按学院名称或编码唯一匹配时作为兼容回退。
+
 ## Python 原生 API
 
 所有方法挂在 `admin` 门面下，需要管理员权限。

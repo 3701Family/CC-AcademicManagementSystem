@@ -18,8 +18,8 @@ export async function render(ctx) {
     idKey: "student_id",
     filters: [
       { name: "keyword", label: "姓名 / 学号", type: "search", placeholder: "输入姓名或学号" },
-      { name: "class_id", label: "当前班级", type: "select", valueType: "number", placeholder: "全部班级", options: classOptions },
-      { name: "major_id", label: "所属专业", type: "select", valueType: "number", placeholder: "全部专业", options: majorOptions },
+      { name: "class_id", label: "当前班级", type: "select", valueType: "number", placeholder: "全部班级", options: classOptions, searchable: true },
+      { name: "major_id", label: "所属专业", type: "select", valueType: "number", placeholder: "全部专业", options: majorOptions, searchable: true },
       {
         name: "study_status",
         label: "学籍状态",
@@ -59,11 +59,11 @@ export async function render(ctx) {
       subtitle: "学生必须关联一个已有人员档案。初始班级可以暂不分配，后续在详情页或班级归属中调整。",
       size: "wide",
       fields: [
-        selectField("关联人员", "person_id", personOptions, { valueType: "number", placeholder: "请选择人员", span: "all" }),
+        selectField("关联人员", "person_id", personOptions, { valueType: "number", placeholder: "请选择人员", searchable: true, span: "all" }),
         textField("学号", "student_no", { placeholder: "例如 2024010101", pattern: "^[A-Za-z0-9_-]+$", patternMessage: "学号只能包含字母、数字、下划线和连字符" }),
-        selectField("所属专业", "major_id", majorOptions, { valueType: "number", placeholder: "请选择专业" }),
+        selectField("所属专业", "major_id", majorOptions, { valueType: "number", placeholder: "请选择专业", searchable: true }),
         numberField("入学年份", "admission_year", { min: 2000, max: 2100, default: new Date().getFullYear() }),
-        selectField("初始班级", "initial_class_id", [{ value: "", label: "暂不分班" }, ...classOptions], { required: false, valueType: "number", placeholder: false }),
+        selectField("初始班级", "initial_class_id", [{ value: "", label: "暂不分班" }, ...classOptions], { required: false, valueType: "number", placeholder: false, searchable: true }),
         selectField("学籍状态", "study_status", STUDY_STATUSES.map((value) => ({ value, label: { active: "在读", suspended: "休学", leave: "请假", graduated: "已毕业", withdrawn: "已退学" }[value] })), { placeholder: false, default: "active" }),
       ],
       method: "create_student",
