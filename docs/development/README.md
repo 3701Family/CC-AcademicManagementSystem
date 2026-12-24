@@ -1,91 +1,183 @@
-# 前端开发交接
+# 开发交接总览（后端 + 前端）
 
-> 交接范围：`frontend/` 下全部前端代码，以及 `desktop/` 中直接为前端服务的静态服务器、桥接、配置注入和窗口壳。  
-> 基线：v1.0.2（Git tag `v1.0.2`）。本文档编写于 2026-12-24，代码基线为 `main` 的 `97e1ad2`（含此前 v1.0.2 修复与 CSV 文档）。  
-> 适用对象：接手维护、测试或二次开发本系统前端的开发人员。
+> 交接范围：整个仓库。后端资料覆盖 `academic_backend/`、`academic_http/`、`academic_wkgdb/`、`vendor/wkgdb/`；前端资料覆盖 `frontend/` 的全部原生 ES Modules 前端代码，以及 `desktop/` 中与前端配合的静态服务器、pywebview 桥接、配置注入和窗口壳。
+> 两套资料独立维护：后端文档围绕 Python 模块化单体；前端文档聚焦前端架构、页面/模块、路由权限与桌面壳交接。
+>
+> 文档基线：`develop` 分支的 2026-12-24 快照（父提交 `2367e47`）。后端 Python 包版本 `0.1.0`，数据库 `schema_version = 1`。
+> 如果本文的数字、方法名与代码不一致，以当前代码、自动生成的 [API 参考](../api-reference.md) 和测试为准。
 
-## 文档地图
+## 交接文档地图
 
-| 文档 | 内容 |
-| --- | --- |
-| [前端架构与运行原理](frontend-architecture.md) | 分层与依赖、三种运行模式、启动链路、路由与守卫、页面栈、API/缓存/幂等、事件、弹层、主题、桌面桥接 |
-| [前端模块清单](frontend-modules.md) | 每个入口、core、component、chart、页面、样式与桌面配合模块的职责和 API |
-| [路由与权限总表](frontend-route-map.md) | 64 条路由的路径、layout、组件、守卫条件和页面说明 |
-| [维护与验收指南](frontend-work-guide.md) | 运行/调试、添加页面与 API 的标准做法、危险区、测试现状、已知限制与待办 |
+| 范围 | 文档 | 回答什么问题 |
+| --- | --- | --- |
+| 前端 / 桌面 | [frontend-overview.md](frontend-overview.md) | 前端交接总览：分层、目录、阅读顺序、运行方式、接手必读 |
+| 前端 / 桌面 | [frontend-architecture.md](frontend-architecture.md) | 启动链路、路由/守卫/页面栈、API/缓存/幂等、事件、弹层、桌面桥接、图表与样式 |
+| 前端 / 桌面 | [frontend-modules.md](frontend-modules.md) | 入口、core、组件、图表、62 个页面/工具模块与桌面配合模块的职责和 API |
+| 前端 / 桌面 | [frontend-route-map.md](frontend-route-map.md) | 64 条路由的路径、layout、组件与前端守卫条件 |
+| 前端 / 桌面 | [frontend-work-guide.md](frontend-work-guide.md) | 运行/调试、加页面/报表/API 示例、测试现状、已知限制与验收检查单 |
+| 后端 | [architecture.md](architecture.md) | 分层与依赖方向、启动/读写路径、事务、权限、审计；新增功能放哪层 |
+| 后端 | [modules.md](modules.md) | 每个包/服务/基础设施类的职责、关键文件和关键方法 |
+| 后端 | [data-model-and-rules.md](data-model-and-rules.md) | 数据表分组、唯一约束、状态机、选课/成绩/绩点/阈值规则 |
+| 后端 | [operations.md](operations.md) | 初始化、启动、配置、CSV、排障、冷备恢复、数据与日志位置 |
+| 后端 | [testing.md](testing.md) | 测试怎么跑、如何隔离真实 WKGDB、手工验收 |
+| 后端 | [handover-checklist.md](handover-checklist.md) | 接手必知的坑、当前限制、易改坏处、建议后续改进 |
 
-填表业务文档（给管理员使用，不是开发文档）：[CSV 模板填写指南](../csv-template-guide.md)、[CSV 批量导入导出](../csv-import-export.md)。
+**前端/桌面接手人**：先读 [frontend-overview.md](frontend-overview.md)，再按其中“推荐接手顺序”阅读前后端边界、桌面配置注入关系和验收指南。
+**后端接手人**：从下面“后端交接：先读这一页”开始。
 
-## 一分钟看懂前端
+---
 
-- **零构建**：原生 HTML + CSS + ES Modules，没有 npm、TypeScript、JSX、打包器或前端模板引擎。改完 JS/CSS 刷新页面即可看到变化（打包桌面版需要重建）。
-- **一个应用对象**：`frontend/js/app.js` 创建单例 `AcademicApp`，挂到 `window.academicApp`。它负责启动、会话、路由栈、页面渲染、健康状态、主题和全局操作。
-- **路由即元数据**：`js/routes.js` 中的 64 条记录同时决定守卫条件、侧栏可见性、标题、懒加载组件名。`js/menu.js` 只是把路由按角色组织成菜单，不另建权限体系。
-- **页面是函数**：每个页面导出 `async render(ctx)`，通过 `ctx.app.api` 调用后端 facade，返回 DOM 根节点。页面没有类、没有组件生命周期；清理逻辑通过 `ctx.onCleanup(fn)` 注册。
-- **后端是数据与权限的唯一权威**：前端通过 `POST /api/{facade}/{method}` 调用 JSON Facade；角色的菜单、路由守卫、`data-write` 都是体验层，不能替代后端权限校验。
-- **离线与桌面**：图表库本地内置（`frontend/assets/vendor/echarts/echarts.min.js`）。桌面版由 Python 起一个回环静态服务器，实时把 `/js/config.js` 替换成带真实 API 地址与启动参数的配置；`window.pywebview.api` 提供少量原生能力。
+## 后端交接：先读这一页
 
-## 30 秒目录
+这是一个 **Python 模块化单体**，不是微服务：
 
 ```text
-frontend/
-  index.html                 唯一 HTML 壳：#app / #overlay-root / #toast-root
-  css/                       tokens → base → layout → components → pages → themes
-  assets/vendor/echarts/     本地 ECharts（约 1 MB）
-  js/
-    app.js                   AcademicApp 单例与全局编排
-    config.js                浏览器开发时的 window.__ACADEMIC_CONFIG__
-    routes.js                64 条路由元数据（单一真源）
-    menu.js                  由 session 权限过滤的导航菜单
-    page-loader.js           路由 component → 动态 import → render 函数
-    core/                    15 个基础设施模块（API、Session、Router、Guard…）
-    components/              17 个通用 UI / 布局组件
-    charts/                  2 个图表模块（加载器/主题适配 + option 工厂）
-    pages/                   62 个页面与页面工具模块（按角色分目录）
-desktop/
-  static_server.py           本地回环静态服务器 + 配置注入
-  bridge.py                  pywebview js_api：保存/定位文件、偏好、管理员初始化、维护控制、后端地址
-  shell.py                   pywebview 窗口生命周期、尺寸持久化
-  main.py / frontend_main.py 两种桌面启动入口（注入的配置不同）
+前端 / 桌面壳 / HTTP 客户端
+          │  Python Facade 或 HTTP JSON
+          ▼
+academic_backend.interfaces.facade       总门面 AcademicBackend 下的 7 个分门面
+          ▼
+academic_backend.application             用例编排、权限校验、事务、幂等、审计
+          ├── domain                      纯实体和业务规则（无 I/O）
+          ├── infrastructure.repositories 写模型、查询、映射
+          └── infrastructure.query_services 只读视图、聚合、DTO
+          ▼
+WkgDbClient（HTTP 适配器）→ WKGDB HTTP/API v2 → 内嵌或外部 WKGDB
 ```
 
-规模：除 ECharts 厂商库外，前端有 101 个 JS 模块（约 745 KB）、6 个 CSS 文件（约 85 KB）、1 个 HTML 文件。没有生成代码，所有页面都是手写 DOM + 模板字符串。
+- **启动与装配**：`academic_backend/app.py` 的 `create_backend()` / `AcademicBackend`。构造完成后会按需调用 `EmbeddedWkgDb.ensure_started()` 自动拉起内嵌 WKGDB。
+- **对前端**：只暴露 `auth / student / teacher / admin / counselor / reporting / system` 七个 Facade、DTO 和统一错误模型；业务规则不能下放到前端。
+- **对数据库**：只用 `WkgDbClient` 访问 WKGDB 的 HTTP/JSON 接口，不直接打开数据库文件。WKGDB 的启动参数和二进制属于运行时，不要在业务代码里硬编码。
+- **长期数据**：核心学业、历史、审计记录不做硬删除；清理服务只处理白名单中的过程/临时数据。
+- **独立网关**：`academic_http/` 把 Facade 自动映射成 HTTP JSON 路由，不修改后端业务代码，也不绕过 Facade 直连数据库。
 
-## 推荐接手顺序
+## 数量速查
 
-1. 先读 [架构文档](frontend-architecture.md) 的“启动流程”“路由与页面生命周期”“API 与数据层”三节。
-2. 对照 [模块清单](frontend-modules.md) 看一遍 `admin-kit.js`、`report-kit.js`、`csv-transfer.js` 这 3 个最能代表页面组织方式的文件。
-3. 打开 [维护指南](frontend-work-guide.md)，按里面命令启动浏览器模式/桌面模式，改一个只读页面验证流程。
-4. 改功能前查 [路由权限总表](frontend-route-map.md)，再查 [维护指南的“改前/改后检查单”](frontend-work-guide.md#acceptance-checklist)。
+| 项目 | 当前值 |
+| --- | ---: |
+| 数据库表 | 36（含 `schema_meta`） |
+| 对外 Facade | 7 |
+| 对外公开方法 | 128 |
+| AdminFacade 方法 | 79（身份 21、组织 21、教学 23、成绩审批 4、报表 7、CSV 3） |
+| 后端测试方法 | 88 |
+| HTTP 网关测试方法 | 32 |
+| 后端运行期第三方 Python 依赖 | 0（标准库 + 内嵌 WKGDB 可执行文件） |
 
-## 快速运行
+Facade 方法数来自当前 `academic_backend/interfaces/facade/*.py`；测试数为 `test_*.py` 中 `def test_` 的静态统计。完整方法签名、返回 DTO 和参数名以 [api-reference.md](../api-reference.md) 为准。
+
+## 已实现的后端能力
+
+- **身份与权限**：人员—账号分离；账号启用/停用；角色与权限；注册申请、角色申请审批；登录、登出、改密；会话内存存储；RBAC 授权；管理操作审计。
+- **组织与人员**：学院、专业、班级、教师、辅导员、学生、班级归属变更、辅导员负责班级。当前归属/负责有历史和唯一性约束。
+- **教学资源**：课程、先修关系、学期、教室、开课教学班、主讲及聘任教师、排课（教室与教师时间冲突检查）、学期状态与当前学期。
+- **学业过程**：选课/退课（容量、先修、时间窗口、学籍状态、幂等）；成绩录入、提交、锁定、发布；已锁定/已发布成绩的修改申请与审批；课程评价；成绩加权、绩点、及格与统计口径。
+- **查询与报表**：学生/教师课表、班级学生与归属、选课报表、课程饱和度、教师授课与工作量、教室占用、Top N、成绩分段、学业预警、奖学金候选、班级报表、报表导出。
+- **系统运维**：健康与恢复状态、配置字典、规则阈值、导出任务、冷备/校验/恢复、受控清理与清理批次。
+- **数据交换**：15 个管理员基础数据集的 CSV 导出、模板、导入（逐行错误、自然键判重、幂等/部分成功语义）；有 Python Facade、HTTP JSON 与 HTTP 文件上传/下载三条入口。
+- **运行方式**：Windows x64 内嵌 WKGDB 自动启动/停止与数据保留；可切换外部/远程 WKGDB；独立 `python -m academic_http` 网关；`python -m academic_backend init-db / health / info` 入口。
+
+## 后端交接文档地图
+
+| 文档 | 回答什么问题 |
+| --- | --- |
+| [architecture.md](architecture.md) | 分层与依赖方向是什么？启动、读路径、写路径、事务、权限、审计如何串起来？新增功能该放哪一层？ |
+| [modules.md](modules.md) | 每个包/服务/基础设施类的职责、关键文件和关键方法是什么？哪段代码在做什么？ |
+| [data-model-and-rules.md](data-model-and-rules.md) | 36 张表如何分组？重要唯一约束、状态机、选课/成绩/绩点/阈值规则是什么？ |
+| [operations.md](operations.md) | 如何初始化、启动、配置、导入 CSV、日常排障、冷备恢复？数据与日志在哪里？ |
+| [testing.md](testing.md) | 测试怎么跑？哪些要真实 WKGDB？哪些路径已验证？手工验收怎么做？ |
+| [handover-checklist.md](handover-checklist.md) | 接手时必须知道的坑、当前限制、容易改坏的地方、建议的后续改进是什么？ |
+
+## 后端推荐阅读顺序
+
+1. 本页 → [architecture.md](architecture.md)（先建立分层和数据流地图）。
+2. 打开 `academic_backend/app.py`、`interfaces/facade/auth.py`、`interfaces/dto/common.py` 和 `interfaces/errors/models.py`。
+3. 读一个完整写用例：`application/auth/service.py` 的 `login`，再看 `application/student/service.py` 的 `enroll`。
+4. 读一个读用例：`infrastructure/query_services/reporting_queries.py` 的 `enrollment_report`。
+5. 对照 [data-model-and-rules.md](data-model-and-rules.md) 和 `infrastructure/db_adapter/schema.py`。
+6. 需要跑起来或排障时看 [operations.md](operations.md)；准备改代码前看 [handover-checklist.md](handover-checklist.md)。
+
+## 代码地图（最短版本）
+
+```text
+academic_backend/
+  app.py                     AcademicBackend：依赖装配、initialize_database、close
+  bootstrap.py               DatabaseInitializer：建表、内置权限、首个管理员
+  __main__.py                init-db / health / info CLI
+  config/                    AppConfig、路径、日志、字典
+  domain/                    academic / identity / organization / teaching / reporting 的实体与纯规则
+  application/
+    auth/                    登录、登出、当前用户、改密、注册/角色申请
+    admin/                   AdminService + OrganizationAdminService + TeachingAdminService
+                              + AcademicAdminService + CsvTransferService
+    student/                 选课、退课、成绩、评价、课表、归属
+    teacher/                 本人教学班、名单、成绩、修改申请、统计
+    counselor/               本人负责班级、班级学生、预警、奖学金候选、报表
+    reporting/               校级报表与阈值提供器
+    system/                  健康、配置、阈值、清理、备份恢复
+  infrastructure/
+    db_adapter/              WKGDB HTTP 客户端、错误翻译、schema、SchemaManager
+    repositories/            各域写模型与行到领域对象的映射
+    query_services/          各域只读视图/聚合
+    unit_of_work/            事务会话包装，绑定一次事务的 Repository/Query
+    security/                密码哈希、会话、RBAC、幂等
+    audit/ backup/ cache/ export/ retention/
+  interfaces/
+    facade/                  7 个分门面：薄封装、参数路由到 application
+    dto/                     frozen dataclass DTO、通用分页/操作结果/序列化
+    errors/                  统一错误码与 AppError 体系
+  tests/                     领域单测、集成测试、嵌入式启动测试
+academic_http/               基于标准库 ThreadingHTTPServer 的独立 HTTP 网关
+academic_wkgdb/              EmbeddedWkgDb：内嵌 WKGDB 启动、探测、停止、退出清理
+vendor/wkgdb/                WKGDB Windows x64 发布包（原样随仓库交付）
+docs/development/            本交接手册
+```
+
+## 5 分钟确认环境
+
+在仓库根目录（当前为 `D:\Project\DatabaseClassWork\CC-AcademicManagementSystem`）执行：
 
 ```powershell
-# 仅前端静态预览（先启动一个可用的后端网关）
-python -m http.server 19090 --bind 127.0.0.1 --directory frontend
-# 浏览器打开 http://127.0.0.1:19090/，默认连接 http://127.0.0.1:8080
-
-# 源码启动一体化桌面版（会启动网关与内嵌 WKGDB）
-python -m desktop.main
-
-# 独立后端 + 独立前端桌面壳
-python -m desktop.backend_main --port 8080
-python -m desktop.frontend_main --api-url http://127.0.0.1:8080
-
-# 打包三个发布目录（onedir；耗时、会重建 build 下目录）
-python -m scripts.build_desktop
+$env:PYTHONPATH = (Get-Location).Path
+python -m unittest discover -s academic_backend/tests -p "test_*.py"
+python -m unittest discover -s academic_http/tests -p "test_*.py"
+python -m academic_backend info
 ```
 
-浏览器模式的 `apiBaseUrl` 在 `frontend/js/config.js`；也可以用桌面独立前端的“服务状态 → 设置后端地址”。**不要把真实部署地址硬编码进页面代码。**
+- 上面两套测试不设置 `ACADEMIC_RUN_INTEGRATION=1` 时，需要真实 WKGDB 的集成测试会自动跳过；Windows 且存在 `vendor/wkgdb/wkgdb-server.exe` 时，内嵌 WKGDB 的临时目录测试仍会运行。
+- `info` 只打印脱敏配置，不会打印 WKGDB 口令或应用管理员口令；`health` 会按需启动内嵌 WKGDB，具体见 [operations.md](operations.md)。
+- 更完整的测试命令、真实数据库的隔离要求和手工验收见 [testing.md](testing.md)。
 
-## 接手时必须知道的三件事
+## 与 canonical 文档的关系
 
-1. **前端没有自动化测试套件。** 仓库里没有 `package.json`、JS test runner 或 Playwright 配置；后端/HTTP 测试是 Python `unittest`。历史前端验证依赖开发机上的外部 Playwright 脚本与手工 GUI 走查。这不是理想状态，详见[测试现状](frontend-work-guide.md#testing)。
-2. **桌面版必须在正常文件夹运行。** 如果 exe 位于带 Windows Low 完整性标签的 DSH 工作区（例如 `D:\database\...`），.NET 会把程序集当 Internet 来源而拒绝加载，表现是 `Failed to resolve Python.Runtime.Loader.Initialize ... Python.Runtime.dll`。请把发布 zip 解压到工作区外（例如 `D:\AcademicManagementSystem-v1.0.2`）。详细排查见根 [README](../../README.md) 与 [维护指南](frontend-work-guide.md#low-integrity)。
-3. **“所有类型一起导入”还没实现。** 当前 CSV 导入一次只能选一个数据集；15 个模板需要分别导入。批量跨数据集导入（例如多 CSV/ZIP 一次提交并按依赖顺序处理）是待确认需求，不在 v1.0.2 内。不要误以为已存在。详见[已知限制](frontend-work-guide.md#limits)。
+这些文件仍是更细的单一主题文档，交接时不需要重复维护它们的内容：
 
-## 文档维护约定
+| 主题 | 权威文档 |
+| --- | --- |
+| 全部 Facade / HTTP 方法签名 | [docs/api-reference.md](../api-reference.md) |
+| HTTP 网关传输协议、令牌、信封、CSV 文件接口 | [docs/http-api.md](../http-api.md) / [academic_http/README.md](../../academic_http/README.md) |
+| CSV 数据集、列、导入顺序、模式和审计 | [docs/csv-import-export.md](../csv-import-export.md) |
+| CSV 模板逐列填写指南 | [docs/csv-template-guide.md](../csv-template-guide.md) |
+| 内嵌 WKGDB 的运行、配置、冷备与外部数据库 | [docs/embedded-wkgdb.md](../embedded-wkgdb.md) |
+| WKGDB HTTP/JSON 通讯协议 | [docs/Communication-Protocol-v2.md](../Communication-Protocol-v2.md) |
+| 原始后端架构设计稿 | [docs/学业管理系统后端架构.txt](../学业管理系统后端架构.txt) |
 
-- 新增/删除路由：同时改 `frontend/js/routes.js`、`frontend/js/page-loader.js`、`frontend/js/menu.js`（如需要菜单）、`frontend/js/pages/` 模块；然后更新 [路由权限总表](frontend-route-map.md) 和 [模块清单](frontend-modules.md)。
-- 新增 core / component / 大页面：补 [模块清单](frontend-modules.md)；改公共 API 时同步 [架构文档](frontend-architecture.md)。
-- 改变运行方式、构建方式、测试入口或绕过方案：补 [维护指南](frontend-work-guide.md)；如果影响用户操作，另补 `docs/` 下面向使用者的文档或 README。
-- 权限码、路由守卫或 `menu.js` 发生变化时：[路由权限总表](frontend-route-map.md) 必须以 `routes.js` 为准重新核对；本表“授权”列是 **路由守卫**，后端接口可能还有更细的服务端授权。
+本目录是**交接视角的总览与索引**：把架构、模块、数据规则、运行和验证串成一份可执行的工作说明；上面的规范文档在细节上优先。若后续改动了 Facade 签名、数据表或运行配置，请同步更新本目录和对应规范文档。
+
+## 改后端前必须遵守的八条纪律
+
+1. **业务规则放 domain，用例编排放 application，基础设施只做技术实现。** 不要把权限、状态机或成绩计算写进 HTTP 层、前端或 SQL 拼装代码。
+2. **写操作必须有事务边界。** 使用 `with self._uow.write() as uow:`；Repository 和 QueryService 共用这次 UoW 的会话，不要另开连接做同一笔写。
+3. **对外只返回 DTO / `OperationResult` / `PageResult`，不返回数据库原始行或领域对象。**
+4. **权限先校验，再做数据范围过滤。** 教师只能改自己教学班的成绩，辅导员只能看自己负责的班级，学生只能看本人数据。
+5. **写操作留下审计。** 返回的 `OperationResult.audit_id` 用于前端提示和审计追溯；不要吞掉审计记录。
+6. **涉及重试的写操作使用幂等键。** 保持 `IdempotencyStore` 的 key + 请求指纹语义，不能只比 key 不看请求内容。
+7. **核心数据不做硬删除。** 成绩、选课、审计、历史开课等只作状态流转；清理必须在 `RetentionService` 白名单和审计约束内进行。
+8. **不要提交运行期数据或口令。** `runtime/`、桌面应用数据目录、备份文件、导出文件、日志、真实账号口令都不属于仓库内容。
+
+## 后端交接完成的最低标准
+
+- [ ] 能在干净环境按 [operations.md](operations.md) 完成 `init-db`、`health`、启动 `academic_http`，并登录拿到会话令牌。
+- [ ] 能说明一次写用例从 Facade 到 Repository 的完整路径，以及一次读用例到 QueryService 的路径。
+- [ ] 知道 [handover-checklist.md](handover-checklist.md) 中的学期/选课/成绩/CSV/备份限制。
+- [ ] 能用临时数据库跑完 [testing.md](testing.md) 的自动化测试和手工主流程。
+- [ ] 改方法签名后同步更新 [api-reference.md](../api-reference.md)、模块文档和测试。
