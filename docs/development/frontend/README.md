@@ -1,7 +1,7 @@
 # 前端交接总览
 
 > 交接范围：`frontend/` 下全部前端代码，以及 `desktop/` 中直接为前端服务的静态服务器、桥接、配置注入和窗口壳。
-> 基线：v1.0.2（Git tag `v1.0.2`）。本文档编写于 2026-12-24，代码基线为 `main` 的 `97e1ad2`（含此前 v1.0.2 修复与 CSV 文档）。
+> 基线：v1.1.0（新增 AI 总结、教室预约、行政班课程分配与 ZIP 批量导入前端；随后续代码同步维护）。上一版交接基线为 v1.0.2。
 > 适用对象：接手维护、测试或二次开发本系统前端的开发人员。
 
 > 目录索引：[开发交接文档目录](../README.md)。本文件是前端/桌面部分的入口。
@@ -12,7 +12,7 @@
 | --- | --- |
 | [前端架构与运行原理](frontend-architecture.md) | 分层与依赖、三种运行模式、启动链路、路由与守卫、页面栈、API/缓存/幂等、事件、弹层、主题、桌面桥接 |
 | [前端模块清单](frontend-modules.md) | 每个入口、core、component、chart、页面、样式与桌面配合模块的职责和 API |
-| [路由与权限总表](frontend-route-map.md) | 64 条路由的路径、layout、组件、守卫条件和页面说明 |
+| [路由与权限总表](frontend-route-map.md) | 69 条路由的路径、layout、组件、守卫条件和页面说明 |
 | [维护与验收指南](frontend-work-guide.md) | 运行/调试、添加页面与 API 的标准做法、危险区、测试现状、已知限制与待办 |
 
 填表业务文档（给管理员使用，不是开发文档）：[CSV 模板填写指南](../../csv-template-guide.md)、[CSV 批量导入导出](../../csv-import-export.md)。
@@ -21,7 +21,7 @@
 
 - **零构建**：原生 HTML + CSS + ES Modules，没有 npm、TypeScript、JSX、打包器或前端模板引擎。改完 JS/CSS 刷新页面即可看到变化（打包桌面版需要重建）。
 - **一个应用对象**：`frontend/js/app.js` 创建单例 `AcademicApp`，挂到 `window.academicApp`。它负责启动、会话、路由栈、页面渲染、健康状态、主题和全局操作。
-- **路由即元数据**：`js/routes.js` 中的 64 条记录同时决定守卫条件、侧栏可见性、标题、懒加载组件名。`js/menu.js` 只是把路由按角色组织成菜单，不另建权限体系。
+- **路由即元数据**：`js/routes.js` 中的 69 条记录同时决定守卫条件、侧栏可见性、标题、懒加载组件名。`js/menu.js` 只是把路由按角色组织成菜单，不另建权限体系。
 - **页面是函数**：每个页面导出 `async render(ctx)`，通过 `ctx.app.api` 调用后端 facade，返回 DOM 根节点。页面没有类、没有组件生命周期；清理逻辑通过 `ctx.onCleanup(fn)` 注册。
 - **后端是数据与权限的唯一权威**：前端通过 `POST /api/{facade}/{method}` 调用 JSON Facade；角色的菜单、路由守卫、`data-write` 都是体验层，不能替代后端权限校验。
 - **离线与桌面**：图表库本地内置（`frontend/assets/vendor/echarts/echarts.min.js`）。桌面版由 Python 起一个回环静态服务器，实时把 `/js/config.js` 替换成带真实 API 地址与启动参数的配置；`window.pywebview.api` 提供少量原生能力。
@@ -36,13 +36,13 @@ frontend/
   js/
     app.js                   AcademicApp 单例与全局编排
     config.js                浏览器开发时的 window.__ACADEMIC_CONFIG__
-    routes.js                64 条路由元数据（单一真源）
+    routes.js                69 条路由元数据（单一真源）
     menu.js                  由 session 权限过滤的导航菜单
     page-loader.js           路由 component → 动态 import → render 函数
     core/                    15 个基础设施模块（API、Session、Router、Guard…）
     components/              17 个通用 UI / 布局组件
     charts/                  2 个图表模块（加载器/主题适配 + option 工厂）
-    pages/                   62 个页面与页面工具模块（按角色分目录）
+    pages/                   66 个页面与页面工具模块（按角色分目录）
 desktop/
   static_server.py           本地回环静态服务器 + 配置注入
   bridge.py                  pywebview js_api：保存/定位文件、偏好、管理员初始化、维护控制、后端地址
@@ -50,7 +50,7 @@ desktop/
   main.py / frontend_main.py 两种桌面启动入口（注入的配置不同）
 ```
 
-规模：除 ECharts 厂商库外，前端有 101 个 JS 模块（约 745 KB）、6 个 CSS 文件（约 85 KB）、1 个 HTML 文件。没有生成代码，所有页面都是手写 DOM + 模板字符串。
+规模：除 ECharts 厂商库外，前端有 105 个 JS 模块（约 789 KB）、6 个 CSS 文件（约 83 KB）、1 个 HTML 文件。没有生成代码，所有页面都是手写 DOM + 模板字符串。
 
 ## 推荐接手顺序
 
@@ -83,7 +83,7 @@ python -m scripts.build_desktop
 
 1. **前端没有自动化测试套件。** 仓库里没有 `package.json`、JS test runner 或 Playwright 配置；后端/HTTP 测试是 Python `unittest`。历史前端验证依赖开发机上的外部 Playwright 脚本与手工 GUI 走查。这不是理想状态，详见[测试现状](frontend-work-guide.md#testing)。
 2. **桌面版必须在正常文件夹运行。** 如果 exe 位于带 Windows Low 完整性标签的 DSH 工作区（例如 `D:\database\...`），.NET 会把程序集当 Internet 来源而拒绝加载，表现是 `Failed to resolve Python.Runtime.Loader.Initialize ... Python.Runtime.dll`。请把发布 zip 解压到工作区外（例如 `D:\AcademicManagementSystem-v1.0.2`）。详细排查见根 [README](../../../README.md) 与 [维护指南](frontend-work-guide.md#low-integrity)。
-3. **“所有类型一起导入”还没实现。** 当前 CSV 导入一次只能选一个数据集；15 个模板需要分别导入。批量跨数据集导入（例如多 CSV/ZIP 一次提交并按依赖顺序处理）是待确认需求，不在 v1.0.2 内。不要误以为已存在。详见[已知限制](frontend-work-guide.md#limits)。
+3. **ZIP 批量导入已实现，但单个数据集模式仍保留。** CSV 页面包含“ZIP 批量导入”卡片：`app.api.csvUploadArchive()` 走 `POST /api/csv/import-archive`，支持任意子目录、导出文件/模板文件名识别、忽略非 CSV，并由后端按依赖顺序处理。每个文件的结果独立展示，**不是全局事务**；页面仍支持原有的逐数据集文件/粘贴导入。详见[架构文档 §14](frontend-architecture.md#csv-frontend)与[已知限制](frontend-work-guide.md#limits)。
 
 ## 文档维护约定
 

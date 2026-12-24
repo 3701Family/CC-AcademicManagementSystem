@@ -11,7 +11,7 @@
 - **服务端权威**：所有数据来自 HTTP facade；菜单/守卫/按钮只是 UX。真正的授权、业务规则、审计在后端服务中执行。
 - **离线自包含**：图表库从 `frontend/assets/vendor/echarts/echarts.min.js` 按需加载，不访问 CDN；其余 CSS/SVG 图标都内置。
 
-代码基线是 v1.0.2 的 `frontend/`。当前没有前端构建产物目录：`frontend/` 本身就是运行时资源。
+代码基线为 v1.1.0 的 `frontend/`（原交接文档写于 v1.0.2，已补充 AI 总结、教室预约、行政班课程分配与 ZIP 批量导入）。当前没有前端构建产物目录：`frontend/` 本身就是运行时资源。
 
 ## 2. 分层与依赖方向
 
@@ -71,7 +71,7 @@ window.__ACADEMIC_CONFIG__ = {
 | `desktop` | 桌面入口注入 `true` | 诊断/模式识别（`mode` 是主要依据） |
 | `bootstrapRequired` | 一体化首次初始化是否为真 | `app.boot()` 重定向 `#/setup` |
 | `preferences` | 主题/密度默认值（来自 Python `ConfigStore`） | `app.applyPreferences()`；之后由 localStorage 覆盖 |
-| `version` | `APP_VERSION`（桌面） | 可做诊断；侧栏底部的 `v1.0` 是写死文案，不读此值 |
+| `version` | `APP_VERSION`（桌面） | 可做诊断；v1.1.0 起侧栏底部读取此值，浏览器模式未注入时回退 `1.1.0` |
 
 **注入不在 HTML 里写死**：`index.html` 固定引用 `js/config.js`，静态服务器拦截该路径并从 `config_provider` 实时生成，所以独立前端修改后端地址后不需要重新打包。
 
@@ -146,7 +146,7 @@ index.html
 
 注意：`public` / `requiresAuth` / `readOnly` / `needsSemester` 目前在 `Guard` 中没有直接读取（`Guard` 按名称与 `session` 判断），不要仅依赖这些字段实现授权或禁用写操作。
 
-现有 64 条：`auth` 3（login/register/setup）、`full` 3（service/forbidden/not-found）、`shell` 58。完整表见 [路由与权限总表](frontend-route-map.md)。
+现有 69 条：`auth` 3（login/register/setup）、`full` 3（service/forbidden/not-found）、`shell` 63。完整表见 [路由与权限总表](frontend-route-map.md)。
 
 ### 5.2 匹配与导航
 
@@ -516,10 +516,51 @@ JS 侧通过 `globalThis.pywebview?.api`（`core/desktop.js` 的 `desktopApi()`�
 
 ### 14.4 限制与扩展点
 
-- 页面只处理**单个** `admin.csv-transfer` 类型（一个数据集）；15 份模板需分别选择/导入。没有“多选文件”“ZIP”“一次导入所有类型”的按钮/逻辑；设计待办见 [维护指南 · 已知限制](frontend-work-guide.md#limits)。
+- 下方的逐数据集面板仍只处理**单个**数据集（文件或粘贴）；15 份模板可分别选择/导入。整包 ZIP 批量导入在页面上方独立的“ZIP 批量导入”卡片中，不再混入 `drafts`，实现见 §16.4。
 - 模板下载走 raw GET；完整导出走 JSON `admin.export_csv`。不要混用：CSV 下载接口不会返回 JSON envelope（`csvDownload` 自己解析 raw，错误时用 `#parseResponse` 读 JSON 错误）。
 - CSV 文件的大小限制以后端 `/health` 返回的 `limits.max_request_bytes` 为准；默认 1 MB。浏览器 `TextDecoder` 只接受 UTF-8。
 - `GET /api/csv/export/{dataset}` 的鉴权仍走 Bearer；`csvDownload` 自己加 Authorized 头，不用 `api.call`，因此不会自动触发 `onUnauthorized`/缓存逻辑（错误会 throw ApiError 由页面 toast 展示）。新增类似 raw 接口时注意补相同语义。
+
+## 16. v1.1.0 新增前端接入
+
+本节是 2026-12-24 新增功能的前端交接补充。后端契约与业务规则仍以 [special-features.md](../../special-features.md)、[CSV 批量导入导出](../../csv-import-export.md) 为准。
+
+### 16.1 AI 总结（共用弹窗 + 只读结果抽屉）
+
+- 共用模块：[frontend/js/pages/common/ai-summary.js](../../../frontend/js/pages/common/ai-summary.js)。导出 `openAiSummaryDialog({app, audience, payload, title, subtitle})` 与 `showAiSummaryResult(result)`。
+- 表单用 `openFormDialog`，唯一字段是可选的 `focus` textarea；客户端校验最多 500 字符。提交时调用 `app.api.call(audience, "ai_summary", {...payload, focus?})`。成功后用 `openDrawer` 展示 `summary`，`report_type`、`model`、`generated_at`、`audit_id`；关闭按钮用 `data-overlay-close`。
+- `summary` 必须按纯文本展示（`.ai-summary-text` 的 `white-space: pre-wrap`，使用 `html` 标签转义），不能当 Markdown/HTML 插入；这是 AI 生成内容的安全边界。成功后接口写 `ai.summary.generate` 审计。
+- 入口（仅角色门面，纯 admin 不能调用）：学生工作台 `data-student-ai-summary`（payload `{}`，后端取当前学期）；教师教学班详情 `data-offering-ai-summary`（`offering_id`）；辅导员班级详情 `data-class-ai-summary`（`class_id` + 当前 `semester_id`，无当前学期先 toast）。
+- 默认 `ACADEMIC_AI_ENABLED=false`，后端返回 503 `SERVICE_UNAVAILABLE`（“AI 总结功能未启用”）；`openFormDialog` 会保留表单并显示错误，不要在前端假装成功。启用变量：`ACADEMIC_AI_ENABLED`、`ACADEMIC_AI_BASE_URL`、`ACADEMIC_AI_API_KEY`、`ACADEMIC_AI_MODEL`、`ACADEMIC_AI_TIMEOUT_SECONDS` 等。
+- **桌面 runtime 接线**：`desktop/backend_runtime.py` 手工构造 `AppConfig`（DB/路径），v1.1.0 用 `AppConfig.from_env()` 读取 `ACADEMIC_AI_*` 后 `dataclasses.replace` 合入。改这里时不要丢 AI 字段，否则 `ai_summary` 永远返回“未启用”（即便环境变量已设置）。
+
+### 16.2 教室预约（三角色共用申请页 + 管理员审核页）
+
+- 申请页：[frontend/js/pages/common/classroom-reservations.js](../../../frontend/js/pages/common/classroom-reservations.js)。三条路由 `student/teacher/counselor.classroom-reservations` 共用 component `classroom-reservations`；页面从 `ctx.route.facade` 取门面（`student`/`teacher`/`counselor`），后端仍会校验账号确实拥有该角色。
+- 申请页结构：当前学期 callout（无学期仍可看“我的预约”，但隐藏查询表单）；可用教室查询表单（日期、开始/结束节次 1–20、可选预计用座）→ `available_classrooms`；结果 DataTable 显示容量/已预约/剩余/教学占用，只有 `available` 行可“申请预约”；“我的预约”按状态筛选并分页，`pending/approved` 可取消。
+- 申请弹窗 `openFormDialog`：`purpose` 必填 ≤200；`whole_room` 勾选时前端传 `requested_seats=capacity` 并将 `whole_room:true`（整间与容量必须一致）；未勾选时 `requested_seats` 为必填正整数且 ≤ 容量。**每次打开弹窗生成一个** `createIdempotencyKey("classroom.reservation")`，同一弹窗重试复用该 key；成功后刷新“我的预约”和当前可用结果。
+- 取消用 `confirmAction({requireReason:true, reasonRequired:false})`，调用 `cancel_classroom_reservation`。当前学期由 `session.semester` 提供，缺失时可用 `admin.get_current_semester` 兜底（所有登录角色可读）。
+- 管理员审核页：[frontend/js/pages/admin/classroom-reservations.js](../../../frontend/js/pages/admin/classroom-reservations.js)，`renderAdminList`，`list_classroom_reservations`、`review_classroom_reservation(decision:"approved"|"rejected", remark?)`；按钮是行 action，handler 第二参数对象是 `{ctx,reload,getData,button}`（**不是** `api.reload`）；批准/驳回表单成功后必须 `await reload(true)`。行点击打开只读详情抽屉。
+- 教学优先：`admin.create_schedule` 的 `OperationResult.data.cancelled_reservations` 是自动取消数量；[schedules.js](../../../frontend/js/pages/admin/schedules.js) 在成功提示中显示“已自动取消 N 条冲突的教室预约”，无冲突时仍走 `toast.operation`。管理员排课冲突检查在后端；前端不要自行计算。
+
+### 16.3 行政班课程分配（管理员）
+
+- [frontend/js/pages/admin/class-course-assignments.js](../../../frontend/js/pages/admin/class-course-assignments.js)，路由 `admin.class-course-assignments`，permission `teaching.offering.manage`。
+- `renderAdminList` + `list_class_course_assignments`，筛选 class_id/offering_id/semester_id；头部“分配课程”打开 `openFormDialog`：行政班单选 + 教学班 `checkboxes` 必选，payload `{class_id, offering_ids:[...]}` → `assign_class_courses`。
+- 选项用 `fetchAllAdmin(ctx, "list_classes")`、`list_offerings` 与 `fetchAdminOptions(ctx, "semesters")` 自行拼：分配弹窗只列 active 班级和未 cancelled/finished 且学期未 archived 的教学班；筛选下拉保留全部以便查历史。`checkboxes` 值是字符串数组，提交时必须转 Number。
+- 成功结果 `ClassCourseAssignmentResultDTO` 用 `openDrawer` 展示总量与每个 offering 的 `status`（assigned/existing）、total_students、newly/already/skipped_completed/skipped_other；随后 `reload(true)`。分配是管理端强制预置，不允许从学生页面触发；学生已被后端自动选课。
+
+### 16.4 ZIP 批量 CSV 导入
+
+- API 客户端新增 `ApiClient.csvUploadArchive(archiveArrayBuffer, {mode="skip_existing", timeoutMs=120000})`：`POST ${baseUrl}/api/csv/import-archive?mode=...`，`Content-Type: application/zip`，raw ArrayBuffer body，Bearer 头由方法自己加；统一 envelope 由 `#parseResponse` 解析，成功清缓存并 emit `DATA_INVALIDATED`，失败 `ApiError`。它和 `csvUpload` 一样 **不走** `api.call`，不会自动触发 401 处理（错误由页面 toast）。
+- [csv-transfer.js](../../../frontend/js/pages/admin/csv-transfer.js) 新增独立 `archiveState`（fileName/fileSize/fileBytes/mode/result）和页面顶部 `[data-csv-archive-card]`。选择 `.zip` → 读 `file.arrayBuffer()` → 确认 → `app.api.csvUploadArchive`；保留单数据集 `drafts` 的原有文件/粘贴逻辑不动。
+- 结果卡 `renderArchiveResult`：总文件数、complete/failed、created/skipped/error、ignored_files、每个 file 的状态（completed / completed_with_errors / failed）、行错误明细（最多展示 20 条/文件）。`files[].result` 在 failed 时为 null，所以必须先判空再读 `created_rows` 等。
+- ZIP 不能包含同数据集多个 CSV（整包参数校验失败）、整体 256 条目/单 CSV 解压 16MiB/CSV 总解压 64MiB 上限；HTTP body 还受 health 的 `limits.max_request_bytes` 限制（默认 1MB，文件选择时只警告、后端最终检查）。**非全局事务**，成功前面不回滚；`ignored_files` 只是非 CSV/隐藏/`__MACOSX` 忽略项。页面没有下载“全模板 ZIP”的入口。
+
+### 16.5 图表空态图标修复
+
+- `components/chart-card.js` 的 `renderEmpty()` 原先用 `renderHtml(\`... ${icon("chart",24)} ...\`)`（普通模板字符串）。`renderHtml` 会把普通字符串整体转义，而 `icon()` 的 `SafeHtml` 已被 `.toString()` 成 SVG 文本后再转义，导致空态直接显示 `<svg ...>` 源代码。
+- 已改为 `renderHtml(html\`...\`)`。今后向 `renderHtml()` 传模板时必须使用 `html` 标签模板（或传可信 `raw`），否则 `SafeHtml`/图标都会被转义。无成绩图表空态见 `chart-card.js` 的 empty、emptyTitle、emptyDescription 配置；学生工作台“成绩概览”就是该路径。
 
 ## 15. 全局初始化/销毁顺序（修改时别漏）
 

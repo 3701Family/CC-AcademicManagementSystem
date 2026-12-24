@@ -9,6 +9,7 @@ import shutil
 import socket
 import threading
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -144,6 +145,21 @@ class BackendRuntime:
                 backup_dir=self.backup_dir,
                 export_dir=self.export_dir,
                 log_level="INFO",
+            )
+            # The desktop runtime assembles DB paths itself, but AI settings
+            # only come from the documented ACADEMIC_AI_* environment
+            # variables. Reuse AppConfig.from_env for those fields so the
+            # embedded backend behaves like `python -m academic_http`.
+            ai_env = AppConfig.from_env()
+            config = replace(
+                config,
+                ai_enabled=ai_env.ai_enabled,
+                ai_base_url=ai_env.ai_base_url,
+                ai_api_key=ai_env.ai_api_key,
+                ai_model=ai_env.ai_model,
+                ai_timeout_seconds=ai_env.ai_timeout_seconds,
+                ai_max_output_tokens=ai_env.ai_max_output_tokens,
+                ai_temperature=ai_env.ai_temperature,
             )
             config.validate(require_credentials=True)
             _LOGGER.info("starting %s backend with bundled WKGDB", self.product_label)

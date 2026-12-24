@@ -20,6 +20,7 @@ import { buildBarOption, buildPieOption } from "../../charts/chart-registry.js";
 import { tableSkeleton } from "../../components/skeleton.js";
 import { toast } from "../../components/toast.js";
 import { saveTextFile } from "../../core/desktop.js";
+import { openAiSummaryDialog } from "../common/ai-summary.js";
 
 const TABS = [
   { key: "students", label: "班级学生", icon: "users" },
@@ -188,6 +189,7 @@ export async function render(ctx) {
       </div>
       <div class="page-actions">
         <button class="btn btn-secondary" type="button" data-back-classes>${icon("arrow-left", 15)}返回负责班级</button>
+        <button class="btn btn-primary" type="button" data-class-ai-summary>${icon("activity", 15)}AI 班级学情总结</button>
       </div>
     </div>
     <section class="detail-hero">
@@ -222,6 +224,19 @@ export async function render(ctx) {
   const body = root.querySelector("[data-class-tab-body]");
   const tabButtons = [...root.querySelectorAll("[data-class-tab]")];
   root.querySelector("[data-back-classes]").addEventListener("click", () => ctx.navigate("counselor.classes"));
+  root.querySelector("[data-class-ai-summary]").addEventListener("click", () => {
+    if (!semesterId) {
+      toast.info("暂无当前学期", "请先由教务管理员设置当前学期，再生成 AI 班级学情总结。");
+      return;
+    }
+    openAiSummaryDialog({
+      app,
+      audience: "counselor",
+      payload: { class_id: classId, semester_id: semesterId },
+      title: "AI 班级学情总结",
+      subtitle: `${klass.class_name} · ${semester?.semester_code || "当前学期"}`,
+    }).catch((error) => app.handleActionError(error));
+  });
 
   const activateButtons = (tabKey) => {
     tabButtons.forEach((button) => {

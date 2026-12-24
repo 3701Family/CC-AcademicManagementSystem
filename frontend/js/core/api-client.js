@@ -194,6 +194,58 @@ export class ApiClient {
     }
   }
 
+  /**
+   * Upload a ZIP containing multiple CSV datasets. The gateway resolves file
+   * names to datasets and imports in dependency order; the JSON response has
+   * one result per file plus archive level totals.
+   */
+  async csvUploadArchive(archive, { mode = "skip_existing", timeoutMs = 120000 } = {}) {
+    const operation = "POST /api/csv/import-archive";
+    const token = this.session.token;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(
+        `${this.baseUrl}/api/csv/import-archive?mode=${encodeURIComponent(mode)}`,
+        {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/zip",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: archive,
+          signal: controller.signal,
+        },
+      );
+      const data = await this.#parseResponse(response, operation);
+      this.cache.clear();
+      events.emit(EVENTS.DATA_INVALIDATED, { facade: "admin", method: "import_csv_archive" });
+      return data;
+    } catch (error) {
+      if (error instanceof ApiError) {
+        this.#notifyFailure(error);
+        throw error;
+      }
+      if (error?.name === "AbortError") {
+        const timeoutError = new ApiError({ message: "请求超时", code: "TIMEOUT", kind: "timeout", operation });
+        this.#notifyFailure(timeoutError);
+        throw timeoutError;
+      }
+      const networkError = new ApiError({
+        message: "无法连接后端服务",
+        code: "NETWORK_ERROR",
+        kind: "network",
+        operation,
+        cause: error,
+      });
+      this.#notifyFailure(networkError);
+      throw networkError;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /** Execute a query-like POST and reuse a short-lived in-memory result. */
   async read(facade, method, payload = {}, { ttlMs = 15000, force = false } = {}) {
     const key = this.cache.keyOf(facade, method, payload);

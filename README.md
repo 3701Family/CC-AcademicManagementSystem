@@ -252,7 +252,7 @@ python -m academic_http --host 127.0.0.1 --port 8080
 
 管理员可通过 Python 门面和 HTTP 接口批量导入/导出 15 个基础数据集：学院、专业、班级、人员、账号、辅导员、教师、学生、课程、先修关系、学期、教室、教学班、教学班教师和排课。既可以逐个数据集导入，也可以把多个 CSV 表放进一个 ZIP 压缩包，调用 `admin.import_csv_archive` 或 `POST /api/csv/import-archive` 按依赖顺序逐文件解析导入。接口与列定义见 [docs/csv-import-export.md](docs/csv-import-export.md)；**不知道模板每列怎么填，请看 [CSV 模板填写指南](docs/csv-template-guide.md)**（逐列说明、默认值、枚举、引用关系、15 个可直接照抄的完整示例）。
 
-前端入口：管理员登录后打开“管理中心 → 数据交换 → CSV 导入导出”。页面支持完整数据导出、空白模板下载、CSV 文件上传导入、粘贴文本导入、`skip_existing` / `fail_existing` 重复处理和逐行错误表格。文件上传走 `POST /api/csv/import/{dataset}`，完整导出走 `admin.export_csv`，模板下载走 `GET /api/csv/export/{dataset}?template=1`，粘贴导入走 `admin.import_csv`。
+前端入口：管理员登录后打开“管理中心 → 数据交换 → CSV 导入导出”。页面支持完整数据导出、空白模板下载、CSV 文件上传导入、粘贴文本导入、`skip_existing` / `fail_existing` 重复处理和逐行错误表格；另在页面上方提供“ZIP 批量导入”卡片（选择包含多个 `<dataset>.csv` 的 ZIP，一次提交并展示逐文件结果与忽略文件）。单文件上传走 `POST /api/csv/import/{dataset}`，ZIP 走 `POST /api/csv/import-archive`，完整导出走 `admin.export_csv`，模板下载走 `GET /api/csv/export/{dataset}?template=1`，粘贴导入走 `admin.import_csv`。
 
 Python 门面：
 

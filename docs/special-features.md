@@ -42,6 +42,8 @@
 | `ACADEMIC_AI_MAX_OUTPUT_TOKENS` | 默认 `800`；`0` 表示请求中不发送 `max_tokens` |
 | `ACADEMIC_AI_TEMPERATURE` | 默认 `0.2`，范围 0–2 |
 
+桌面版/独立打包后端也从进程环境读取这些变量：`desktop/backend_runtime.py` 在构造数据库/路径配置后，通过 `AppConfig.from_env()` 把 AI 字段合入同一个 `AppConfig`（v1.1.0 起）。修改环境变量后必须重启后端/桌面进程，刷新页面不会生效。
+
 请求体包含 `model`、`messages`（system + user）、`temperature` 和可选的 `max_tokens`。响应从 `choices[0].message.content` 取文本（兼容 content 为分段文本数组）；HTTP 错误、网络错误、非法 JSON 或空文本统一返回脱敏的 `ServiceUnavailableError`，不把密钥写入错误消息。
 
 实现位置：`academic_backend/infrastructure/ai/openai_compatible.py`、`academic_backend/application/ai/service.py`、`academic_backend/interfaces/dto/ai.py`。外部模型调用发生在数据库读事务关闭之后；成功后再开独立写事务记审计。

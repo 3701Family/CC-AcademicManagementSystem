@@ -23,6 +23,7 @@ import { createChartCard } from "../../components/chart-card.js";
 import { buildBarOption, buildPieOption } from "../../charts/chart-registry.js";
 import { tableSkeleton } from "../../components/skeleton.js";
 import { toast } from "../../components/toast.js";
+import { openAiSummaryDialog } from "../common/ai-summary.js";
 
 const TABS = [
   { key: "roster", label: "学生名单", icon: "users" },
@@ -107,6 +108,7 @@ export async function render(ctx) {
       </div>
       <div class="page-actions">
         <button class="btn btn-secondary" type="button" data-back-offerings>${icon("arrow-left", 15)}返回教学班列表</button>
+        <button class="btn btn-primary" type="button" data-offering-ai-summary>${icon("activity", 15)}AI 教学总结</button>
       </div>
     </div>
     <section class="detail-hero">
@@ -141,6 +143,15 @@ export async function render(ctx) {
   const body = root.querySelector("[data-offering-tab-body]");
   const tabButtons = [...root.querySelectorAll("[data-offering-tab]")];
   root.querySelector("[data-back-offerings]").addEventListener("click", () => ctx.navigate("teacher.offerings"));
+  root.querySelector("[data-offering-ai-summary]").addEventListener("click", () => {
+    openAiSummaryDialog({
+      app,
+      audience: "teacher",
+      payload: { offering_id: offeringId },
+      title: "AI 教学总结",
+      subtitle: `${offering.course_name} · ${offering.section_no} 班`,
+    }).catch((error) => app.handleActionError(error));
+  });
   const activateTabButton = (tabKey) => {
     tabButtons.forEach((button) => {
       const active = button.dataset.offeringTab === tabKey;

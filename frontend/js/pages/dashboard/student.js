@@ -13,6 +13,7 @@ import { emptyState } from "../../components/empty-state.js";
 import { statusBadge } from "../../components/status-badge.js";
 import { createChartCard } from "../../components/chart-card.js";
 import { buildBarOption } from "../../charts/chart-registry.js";
+import { openAiSummaryDialog } from "../common/ai-summary.js";
 
 function greeting(hour) {
   if (hour < 6) return "夜深了";
@@ -88,6 +89,7 @@ export async function render(ctx) {
         </div>
       </div>
       <div class="hero-actions">
+        <button class="btn btn-primary" type="button" data-student-ai-summary>${icon("activity", 15)}AI 学情总结</button>
         <button class="btn btn-secondary" type="button" data-go-available>${icon("plus", 15)}浏览可选课程</button>
         <button class="btn btn-secondary" type="button" data-go-timetable>${icon("calendar", 15)}查看完整课表</button>
       </div>
@@ -176,6 +178,15 @@ export async function render(ctx) {
   root.querySelector("[data-go-selected]")?.addEventListener("click", () => go("student.selected-courses"));
   root.querySelectorAll("[data-go-grades]").forEach((button) => button.addEventListener("click", () => go("student.grades")));
   root.querySelector("[data-go-evaluation]")?.addEventListener("click", () => go("student.evaluation"));
+  root.querySelector("[data-student-ai-summary]")?.addEventListener("click", () => {
+    openAiSummaryDialog({
+      app,
+      audience: "student",
+      payload: {},
+      title: "AI 学情总结",
+      subtitle: "基于当前学期已发布的成绩、选课与课表生成",
+    }).catch((error) => app.handleActionError(error));
+  });
 
   const chartHost = root.querySelector("[data-student-chart]");
   const chartRows = graded.slice(0, 8);

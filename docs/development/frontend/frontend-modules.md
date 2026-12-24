@@ -9,15 +9,15 @@
 | `index.html` | 唯一样式/脚本入口。加载 6 个 CSS；`#app`（含启动屏）、`#overlay-root`、`#toast-root`；先加载 `js/config.js`，再以 `type="module"` 加载 `js/app.js`。不需要再加载其它 JS。 |
 | `js/config.js` | 浏览器模式的默认 `window.__ACADEMIC_CONFIG__`：`apiBaseUrl=http://127.0.0.1:8080`、`mode="browser"`、`bootstrapRequired=false`、默认偏好。**桌面运行时不读这个文件内容**：静态服务器拦截 `/js/config.js` 并现场生成覆盖。 |
 | `js/app.js` | `AcademicApp` 类 + 单例 `window.academicApp`。负责：配置、启动、健康探测、会话恢复/登录完成/退出/401、当前学期切换、导航与 PageStack、页面渲染/并发 token、错误页、主题/密度、维护状态、任务中心实例、全局写操作拦截。约 740 行，是最大的协调模块。 |
-| `js/routes.js` | 64 条路由元数据 + `routeByName`。字段含义与 64 条路由列表见 [路由权限总表](frontend-route-map.md)。 |
+| `js/routes.js` | 69 条路由元数据 + `routeByName`。字段含义与 69 条路由列表见 [路由权限总表](frontend-route-map.md)。 |
 | `js/menu.js` | `getMenu(session)` 返回 `sections: [{title, items, groups}]`；按角色/权限、路由可访问性过滤。侧栏的唯一数据源。 |
-| `js/page-loader.js` | `loaders`：64 个 component → `import()` 的显式映射；`exportByComponent` 把特殊组件指向非 `render` 导出（full-state 三页、admin-report-* 六页）；`loadPage(route)` 返回 render 函数。 |
+| `js/page-loader.js` | `loaders`：67 个 component → `import()` 的显式映射（`classroom-reservations` 一个 loader 服务三条角色路由）；`exportByComponent` 把特殊组件指向非 `render` 导出（full-state 三页、admin-report-* 六页）；`loadPage(route)` 返回 render 函数。 |
 
 ## 2. 核心基础设施 `js/core/`（15 个）
 
 | 文件 | 导出 / 关键行为 |
 | --- | --- |
-| `api-client.js` | `ApiClient`；`get(path)`（仅 GET health/routes）、`health()`、`routes()`、`call(facade,method,payload,options)`、`read(facade,method,payload,{ttlMs,force})`、`csvDownload(dataset,{template,timeoutMs})`、`csvUpload(dataset,content,{mode,timeoutMs})`；公开方法/幂等方法/读方法名单；成功清缓存、Unauthorized 回调。见[架构文档](frontend-architecture.md#api-layer)。 |
+| `api-client.js` | `ApiClient`；`get(path)`（仅 GET health/routes）、`health()`、`routes()`、`call(facade,method,payload,options)`、`read(facade,method,payload,{ttlMs,force})`、`csvDownload(dataset,{template,timeoutMs})`、`csvUpload(dataset,content,{mode,timeoutMs})`、`csvUploadArchive(archive,{mode,timeoutMs})`；公开方法/幂等方法/读方法名单；成功清缓存、Unauthorized 回调。见[架构文档](frontend-architecture.md#api-layer)。 |
 | `cache.js` | `QueryCache` 单例 `cache`；稳定键 `facade.method:<stable stringify payload>`；`get/set(ttl)/clear/invalidatePrefix/invalidateFacade`；默认 TTL 15s/20s。 |
 | `catalog.js` | `CatalogStore`（`api` + `session`）；`load({force})` 请求 `GET /api/routes`；`supports/count/facadeCounts/listOperations`。当前只是诊断/能力元数据，页面没有用它替代路由权限。`app.catalog` 单例。 |
 | `desktop.js` | `desktopApi()` 取 `globalThis.pywebview?.api`；`isCombinedDesktop()`；`saveTextFile({filename,content,mime,fileTypes})`（原生或 Blob）；`revealLocalFile(path)`。 |
@@ -63,7 +63,7 @@
 | `chart-adapter.js` | `ensureEcharts()`（动态加载本地 ECharts）、`chartPalette()`（CSS 变量 → 色板）、`chartTextColor()`（主题文字/网格/浮层色）、`downloadChartPng(instance,filename)`、`disposeChart(instance)`。 |
 | `chart-registry.js` | `buildBarOption(...)`、`buildPieOption(...)`、`buildLineOption(...)`、`buildHeatmapOption(...)`（后两者未被当前 UI 调用，是预留/扩展）。 |
 
-## 5. 页面目录（62 个 JS 文件）
+## 5. 页面目录（66 个 JS 文件）
 
 所有页面统一 `export async function render(ctx)`（特殊见下），返回 Element/Node；工具文件 `admin-kit.js`、`report-kit.js`、`timetable-view.js`、`brand.js`、`dashboard.js` 不是路由页面。**页面不自己 `new ApiClient`，都用 `ctx.app.api`。**
 
@@ -113,7 +113,7 @@
 
 辅导员班级页的奖学金候选导出是**纯客户端导出当前名单**：页面内 `csvCell`/`downloadCsv` 用当前页加载的候选行拼接 CSV，再交给 `saveTextFile`（桌面原生保存/浏览器 Blob），不是后端 `export_report` 任务，也没有对应的 CSV 导入。
 
-### 5.6 管理中心（`pages/admin/`，24 = 23 页面 + 工具）
+### 5.6 管理中心（`pages/admin/`，26 = 25 页面 + 工具）
 
 基础列表页的 `renderAdminList` 配置通常提供：`title/description/listMethod/idKey/filters/columns/rowKey/rowClick/rowActions/create/empty...`。`filter` 和 `create` 的字段共用 `textField/selectField/numberField`。下面“写入”按钮的标记 `data-write` 由表单默认加；不是所有页面都显式写。
 
@@ -130,9 +130,11 @@
 | `counselors.js` | `admin.counselors` | 辅导员列表/筛选/新建 `create_counselor`；分配班级（选班级+原因，`assign_counselor`）；查看班级带班关系（`list_counselor_assignments`）。 |
 | `courses.js` | `admin.courses` | 课程列表/筛选/新建 `create_course`；`get_course` 详情；先修关系查询 `list_prerequisites` + 新增 `add_prerequisite`（选择先修课程与最低成绩）。 |
 | `classrooms.js` | `admin.classrooms` | 教室列表/筛选/新建 `create_classroom`。 |
+| `classroom-reservations.js` | `admin.classroom-reservations` | 教室预约审核：`list_classroom_reservations`、`review_classroom_reservation`；状态/教室/日期/编号筛选；行点击只读详情；`pending` 行行操作“批准/驳回”打开带备注的 `openFormDialog`（备注 ≤200），成功 `reload(true)`。需 `teaching.classroom.manage`。详见架构 §16.2。 |
 | `offerings.js` | `admin.offerings` | 教学班列表/筛选/新建 `create_offering`（学期/课程/班号/容量/主讲教师/权重/最少人数/考核方式/备注）。 |
 | `offering-detail.js` | `admin.offering-detail` | `get_offering` + `get_offering_detail`；教师聘任/排课概要；`update_offering_status`（按状态迁移表）；跳聘任管理。 |
 | `offering-teachers.js` | `admin.offering-teachers` | 教学班选择→`list_offering_teachers`；聘任弹窗（教师、角色、工作量、是否主讲）`assign_offering_teacher`；同一教师重复聘任由后端更新；主讲必要提示。 |
+| `class-course-assignments.js` | `admin.class-course-assignments` | 行政班课程分配：`list_class_course_assignments` 过滤 class/offering/semester；头部“分配课程”弹窗选 class + 多选 `offering_ids`；`assign_class_courses` 结果抽屉显示每个教学班的 assigned/existing 与新增/已选/跳过统计，成功后 reload。需 `teaching.offering.manage`；详见架构 §16.3。 |
 | `schedules.js` | `admin.schedules` | 按教学班列课程表（`list_schedules`）、新增排课 `create_schedule`；按教室查看课表 `classroom_timetable` 并复用 `timetable-view`。 |
 | `semesters.js` | `admin.semesters` | 当前学期摘要 + 学期列表；新建 `create_semester`（日期窗口）；状态变更 `update_semester_status`（状态机 targets）；设为当前 `set_current_semester`（成功后 app 全局切换逻辑）；`get_semester`/`get_current_semester`/`list_semesters`。 |
 | `grade-release.js` | `admin.grade-release` | 当前学期教学班及成绩状态；锁定 `lock_grades` / 发布 `publish_grades`；二次确认；使用幂等 key；结果 toast/刷新；仅用于教务最终操作。 |
@@ -142,7 +144,7 @@
 | `roles.js` | `admin.roles` | `list_roles`、`list_permissions`；新建角色 `create_role`；角色权限管理 `grant_permission`/`revoke_permission`（选授予/撤销 + 权限，敏感操作说明）。 |
 | `grade-changes.js` | `admin.grade-changes` | 成绩修改申请列表/按状态筛选；详情抽屉显示旧/新成绩、原因、审核信息；通过（可填备注）`review_grade_change`、驳回（确认弹窗）；幂等 key。 |
 | `audit.js` | `admin.audit` | 操作审计只读列表/筛选/分页；`list_audit`；显示操作人/动作/对象/时间等。 |
-| `csv-transfer.js` | `admin.csv-transfer` | CSV 导入导出页面（15 类基础数据）；详见下文 §5.9。 |
+| `csv-transfer.js` | `admin.csv-transfer` | CSV 导入导出页面（15 类基础数据；逐数据集文件/粘贴 + 新版 ZIP 批量导入卡片）；详见下文 §5.9。 |
 | `admin-kit.js` | 工具 | 见首行；`__refresh` 头部刷新按钮、列表请求、分页、新建弹窗等所有管理列表共享。 |
 
 ### 5.7 报表中心（`pages/reporting/`，9 = 8 页面 + 工具）
@@ -180,8 +182,8 @@
 已有单独章节：[架构文档 §14](frontend-architecture.md#csv-frontend)。这里只列交接时要记住的接口：
 
 - 读取：`admin.list_csv_datasets`、`admin.export_csv`（完整导出 JSON）；raw `GET /api/csv/export/{dataset}?template=1`；raw `POST /api/csv/import/{dataset}?mode=...`（文件）。
-- 写入：`app.api.csvUpload`（raw 文件导入）或 `admin.import_csv`（粘贴导入）。
-- 状态只在页面闭包内（`drafts Map`）；重新进入丢失；没有跨页面上传队列、没有多文件一次导入。
+- 写入：`app.api.csvUpload`（raw 单文件导入）、`admin.import_csv`（粘贴导入）、`app.api.csvUploadArchive`（raw ZIP 批量导入）；ZIP 的逐文件结果和忽略文件展示在独立结果卡，不与 `drafts` 混用。
+- 状态只在页面闭包内（单数据集 `drafts Map`、`archiveState`）；重新进入丢失；没有跨页面上传队列/断点续传。批量 ZIP 是一次性整包提交，不能包含同数据集两个 CSV，且不是全局事务。
 - 页面入口：管理中心 → 数据交换 → CSV 导入导出（route `admin.csv-transfer`，permission `admin.all`）。
 - 导出列使用 `dataset.export_columns`；可导入列 `dataset.import_columns`；必填 `dataset.required_columns`（展示在 UI 中，实际校验仍由后端）。表中显示的 15 种是后端全部；其他 CSV 工具（报表、辅导员奖学金候选）是导出，不是本模块。
 - 用户填写说明不嵌入页面，位于 [CSV 模板填写指南](../../csv-template-guide.md)；每次模板仅表头，必须靠文档/对账理解。
@@ -190,6 +192,8 @@
 
 | 文件 | 路由 | 主要行为 |
 | --- | --- | --- |
+| `pages/common/ai-summary.js` | 共用工具（无路由） | `openAiSummaryDialog({app,audience,payload,title,subtitle})`：focus 可选 ≤500 → 角色门面 `ai_summary`；`showAiSummaryResult` 用只读 `openDrawer` 展示纯文本 summary、模型/时间/审计。学生工作台、教师教学班详情、辅导员班级详情三个入口；不在 admin 菜单出现。详见架构 §16.1。 |
+| `pages/common/classroom-reservations.js` | `classroom-reservations`（3 条角色路由共用） | 学生/教师/辅导员的教室预约申请与“我的预约”：日期/节次/预计用座查询 `available_classrooms`；`available` 行可申请（purpose、whole_room、requested_seats、每次弹窗生成幂等 key）；我的预约分页/状态筛选/取消；无当前学期显示 callout。门面来自 `ctx.route.facade`；详见架构 §16.2。 |
 | `pages/common/profile.js` | `profile` `/profile` | 个人资料与账号/角色摘要；学生可看 `student.profile` 学籍；修改密码 `auth.change_password`（需要旧密码+新密码+确认；成功后 `app.forceLocalLogin` 重新登录）；提交角色申请 `auth.submit_role_request`（可选角色 student/teacher/counselor；说明申请不等于授予）；登录令牌只存内存/sessionStorage 说明。 |
 | `pages/common/tasks.js` | `tasks` `/tasks` | `loadTaskCenterData` + `renderTaskSections`；每 20s auto refresh；清理 timer；`system.*` 查看权限按 section。 |
 | `pages/common/timetable-view.js` | 工具 | `renderTimetableView({entries,initialView,onViewChange,onEntryClick,emptyTitle,emptyDescription})`；周视图（7 天 × 至少 12 节，按 segment 占格）+ 列表（DataTable）；`scheduleColor(offeringId)` 稳定色。 |
@@ -203,6 +207,7 @@
 | 文件 | 与前端关系 |
 | --- | --- |
 | `desktop/main.py` | 一体化启动：`runtime_config(store,runtime)` 注入 `apiBaseUrl=gateway_url, mode="combined", desktop=True, bootstrapRequired, preferences, version`；启 `LocalStaticServer(resource_path("frontend"))`。 |
+| `desktop/backend_runtime.py` | 启动内嵌 WKGDB + HTTP 网关；手工构造 `AppConfig` 后从 `AppConfig.from_env()` 透传 `ACADEMIC_AI_*`（enabled/base_url/api_key/model/timeout/max_tokens/temperature），并与 `dataclasses.replace` 合并。若不透传，独立后端/一体化桌面里 AI 总结永远返回“未启用”。v1.1.0 修复。 |
 | `desktop/frontend_main.py` | 独立前端：`FrontendBridge`、`runtime_config(store)`（`mode="frontend"`）；`--api-url` 写入 store；静态服务器 + 窗口。 |
 | `desktop/static_server.py` | 提供 `/`、静态文件、`/js/config.js` 注入、`/__desktop_ping`；安全路径校验。 |
 | `desktop/bridge.py` | `BaseDesktopBridge`/`DesktopBridge`/`FrontendBridge` 的 js_api 方法（§10.1 表）。 |
