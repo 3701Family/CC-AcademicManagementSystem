@@ -13,6 +13,7 @@
 - [HTTP API 与传输协议](docs/http-api.md)
 - [CSV 批量导入导出](docs/csv-import-export.md)
 - [CSV 模板填写指南](docs/csv-template-guide.md)：15 个模板每列的含义、合法值、默认值、自然键、引用关系与可照抄示例。
+- [开发交接总览（后端 + 前端）](docs/development/README.md)：前端架构、模块清单、路由权限、维护验收，以及后端的架构、模块、数据规则、运维与测试清单。
 - [Python Facade / HTTP API 参考](docs/api-reference.md)
 - [WKGDB HTTP/JSON 通讯协议 v2](docs/Communication-Protocol-v2.md)
 - [学业管理系统后端架构](docs/学业管理系统后端架构.txt)
