@@ -1,5 +1,9 @@
 # CC-AcademicManagementSystem
 
+本项目作为**某大学数据库课程设计作业**的一部分，使用 `MIT 许可证` 进行开源，允许任何人使用、讨论、交流学习。
+
+因为作业期限本身很短，故本项目使用 Deepseek Harness 进行辅助开发。
+
 学业管理系统。仓库同时包含原生 HTML/CSS/ES Modules 前端、Python 后端、内嵌 WKGDB，以及基于 pywebview + PyInstaller 的 Windows 桌面发布方案。可以运行前后端合一的桌面程序，也可以分别运行前端桌面壳与独立后端服务。
 
 ## 文档
