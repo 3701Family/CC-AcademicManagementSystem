@@ -9,7 +9,7 @@
 | `index.html` | 唯一样式/脚本入口。加载 6 个 CSS；`#app`（含启动屏）、`#overlay-root`、`#toast-root`；先加载 `js/config.js`，再以 `type="module"` 加载 `js/app.js`。不需要再加载其它 JS。 |
 | `js/config.js` | 浏览器模式的默认 `window.__ACADEMIC_CONFIG__`：`apiBaseUrl=http://127.0.0.1:8080`、`mode="browser"`、`bootstrapRequired=false`、默认偏好。**桌面运行时不读这个文件内容**：静态服务器拦截 `/js/config.js` 并现场生成覆盖。 |
 | `js/app.js` | `AcademicApp` 类 + 单例 `window.academicApp`。负责：配置、启动、健康探测、会话恢复/登录完成/退出/401、当前学期切换、导航与 PageStack、页面渲染/并发 token、错误页、主题/密度、维护状态、任务中心实例、全局写操作拦截。约 740 行，是最大的协调模块。 |
-| `js/routes.js` | 69 条路由元数据 + `routeByName`。字段含义与 69 条路由列表见 [路由权限总表](frontend-route-map.md)。 |
+| `js/routes.js` | 70 条路由元数据 + `routeByName`。字段含义与 70 条路由列表见 [路由权限总表](frontend-route-map.md)。 |
 | `js/menu.js` | `getMenu(session)` 返回 `sections: [{title, items, groups}]`；按角色/权限、路由可访问性过滤。侧栏的唯一数据源。 |
 | `js/page-loader.js` | `loaders`：67 个 component → `import()` 的显式映射（`classroom-reservations` 一个 loader 服务三条角色路由）；`exportByComponent` 把特殊组件指向非 `render` 导出（full-state 三页、admin-report-* 六页）；`loadPage(route)` 返回 render 函数。 |
 
@@ -40,7 +40,7 @@
 | 文件 | 导出 / 职责 |
 | --- | --- |
 | `app-shell.js` | `createAppShell(app)`：拼装侧栏/顶栏/维护横幅/页面滚动区 `#page-scroll`、`#page-content`；返回 `{element, sidebar, topbar, pageScroll, pageContent, update,destroy,...}`。监听维护横幅按钮 → 备份页或 refreshHealth；backdrop 关侧栏。 |
-| `sidebar.js` | `createSidebar(app)`：品牌头、`data-sidebar-scroll`、底部“本地离线资源 v{app.config.version}”（浏览器模式回退 1.1.1）；用 `getMenu` 渲染；`activeFor` 支持详情页高亮；分组展开状态 localStorage `academic.nav.groups.v1`；点击 `app.navigate(route)`；返回带 `.refresh()` 的 aside。 |
+| `sidebar.js` | `createSidebar(app)`：品牌头、`data-sidebar-scroll`、底部“本地离线资源 v{app.config.version}”（浏览器模式回退 1.2.0）；用 `getMenu` 渲染；`activeFor` 支持详情页高亮；分组展开状态 localStorage `academic.nav.groups.v1`；点击 `app.navigate(route)`；返回带 `.refresh()` 的 aside。 |
 | `topbar.js` | `createTopbar(app)` / `updateTopbar(el,app)`：标题/角色工作空间、当前学期 chip（无权限禁用；`teaching.semester.manage` 可开切换器）、健康 pill、主题/密度/任务中心按钮、用户下拉（个人中心/任务中心/退出）。document click 关闭下拉，`element._cleanup` 供 shell.destroy 调用。 |
 | `form-panel.js` | `openFormDialog({title,subtitle,fields,initial,...onSubmit,allowInMaintenance})` → Promise；`formField(label,name,type,extra)` 辅助。字段渲染/校验/收集、字段错误、错误横幅、提交锁、Enter 提交（原生 form submit）。`type:"select"/"checkboxes"` 加 `searchable:true` 会渲染搜索式单选/多选，并在 openOverlay 后 `enhanceSearchableSelects`；选项保留 `keywords`。 |
 | `data-table.js` | `renderDataTable({columns,rows,loading,emptyTitle,emptyDescription,rowKey,onRowClick,rowClass,tableClass})` 返回 `.table-wrap`；loading 骨架、空态、列 render、行点击排除按钮/链接/输入等。 |
@@ -64,7 +64,7 @@
 | `chart-adapter.js` | `ensureEcharts()`（动态加载本地 ECharts）、`chartPalette()`（CSS 变量 → 色板）、`chartTextColor()`（主题文字/网格/浮层色）、`downloadChartPng(instance,filename)`、`disposeChart(instance)`。 |
 | `chart-registry.js` | `buildBarOption(...)`、`buildPieOption(...)`、`buildLineOption(...)`、`buildHeatmapOption(...)`（后两者未被当前 UI 调用，是预留/扩展）。 |
 
-## 5. 页面目录（66 个 JS 文件）
+## 5. 页面目录（67 个 JS 文件）
 
 所有页面统一 `export async function render(ctx)`（特殊见下），返回 Element/Node；工具文件 `admin-kit.js`、`report-kit.js`、`timetable-view.js`、`brand.js`、`dashboard.js` 不是路由页面。**页面不自己 `new ApiClient`，都用 `ctx.app.api`。**
 
@@ -164,12 +164,13 @@
 | `top-courses.js` | Top N 课程：`top_courses`；limit（5/10/15/20/30）、学院过滤；不分页；柱状图/表格。 |
 | `export-tasks.js` | 导出任务：`system.list_export_tasks`；按状态筛选/分页（每页 12）；列出任务 ID/类型/状态/请求账号/创建与完成时间/文件或错误；点击行打开任务详情抽屉（含文件路径/错误），可打开任务中心或刷新。页面的 `list` 调用是 `api.call`，没有走 `api.read` 缓存。 |
 
-### 5.8 系统运维（`pages/system/`，7）
+### 5.8 系统运维（`pages/system/`，8）
 
 | 文件 | 路由 | 主要行为 |
 | --- | --- | --- |
 | `status.js` | `system.status` | `system.health` + `system.recovery_state`；系统/数据库/结构/协议版本卡、能力摘要、状态详情；刷新；打开任务中心。 |
 | `configs.js` | `system.configs` | `system.list_configs`；新建/编辑配置（`system.set_config`）value_type 校验（说明由用户输入 value_type）；系统配置表；刷新。 |
+| `ai-service.js` | `system.ai-service` | 管理员维护 AI 服务配置：`system.get_ai_config` 显示当前启用状态/地址/模型/密钥是否已配置/超时/Token/温度/来源；“编辑配置”弹窗调用 `system.set_ai_config`，保存后立即生效；`system.test_ai_config` 测试连接并显示模型回复与审计编号。 |
 | `thresholds.js` | `system.thresholds` | `system.list_thresholds`；编辑数值（`system.set_threshold`）；规则 label（平均分/不及格门数/奖学金等）；刷新。 |
 | `backups.js` | `system.backups` | `system.list_backups, verify_backup, trigger_backup, restore_backup`；维护面板通过 `get_desktop_state/stop_database/start_database`；停止/启动确认、状态同步；备份详情/校验/恢复抽屉；恢复后需要重新启动数据库；合并/独立前端差异。 |
 | `cleanup.js` | `system.cleanup` | 白名单清理（export_task/registration_request/role_request/idempotency_record 等，最终以后端为准）；先 dry-run、正式执行二次确认；`system.run_cleanup`、`system.list_cleanup_batches`；结果批次抽屉；最近批次。 |

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 REQUIRED_TABLES = (
     "schema_meta",
@@ -43,6 +43,7 @@ REQUIRED_TABLES = (
     "idempotency_record",
     "class_course_assignment",
     "classroom_reservation",
+    "ai_service_config",
 )
 
 DDL_STATEMENTS: tuple[str, ...] = (
@@ -494,6 +495,21 @@ DDL_STATEMENTS: tuple[str, ...] = (
         config_value TEXT,
         value_type TEXT NOT NULL DEFAULT 'string',
         description TEXT,
+        updated_by INT REFERENCES user_account(account_id),
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS ai_service_config (
+        config_id INT PRIMARY KEY CHECK (config_id = 1),
+        enabled BOOLEAN NOT NULL DEFAULT false,
+        base_url TEXT NOT NULL,
+        api_key TEXT,
+        model TEXT NOT NULL,
+        timeout_seconds DECIMAL(8, 2) NOT NULL CHECK (timeout_seconds > 0),
+        max_output_tokens INT NOT NULL CHECK (max_output_tokens >= 0),
+        temperature DECIMAL(4, 2) NOT NULL
+            CHECK (temperature >= 0 AND temperature <= 2),
         updated_by INT REFERENCES user_account(account_id),
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     )

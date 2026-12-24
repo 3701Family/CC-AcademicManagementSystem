@@ -177,6 +177,7 @@ export function getMenu(session) {
       section("系统运维", [
         { label: "系统状态", route: "system.status", icon: "activity" },
         { label: "配置字典", route: "system.configs", icon: "sliders" },
+        { label: "AI 服务配置", route: "system.ai-service", icon: "activity" },
         { label: "规则阈值", route: "system.thresholds", icon: "sliders" },
         { label: "备份管理", route: "system.backups", icon: "database" },
         { label: "数据清理", route: "system.cleanup", icon: "sliders" },

@@ -13,7 +13,7 @@
 | `teacher` | `interfaces/facade/teacher.py` | `list_offerings`、`roster`、`enter_grades`、`submit_grades`、`request_grade_change`、`timetable`、`grade_statistics`、`ai_summary`、`available_classrooms`、`apply_classroom_reservation`、`list_my_classroom_reservations`、`cancel_classroom_reservation` |
 | `counselor` | `interfaces/facade/counselor.py` | `list_classes`、`list_class_students`、`class_grade_statistics`、`warning_students`、`scholarship_candidates`、`class_report`、`ai_summary`、`available_classrooms`、`apply_classroom_reservation`、`list_my_classroom_reservations`、`cancel_classroom_reservation` |
 | `reporting` | `interfaces/facade/reporting.py` | `enrollment_report`、`course_saturation`、`teacher_teaching_report`、`teacher_workload`、`room_utilization`、`top_courses`、`export_report` |
-| `system` | `interfaces/facade/system.py` | `health`、`recovery_state`、`list_configs`、`set_config`、`list_thresholds`、`set_threshold`、`run_cleanup`、`list_cleanup_batches`、`list_export_tasks`、`trigger_backup`、`list_backups`、`verify_backup`、`restore_backup` |
+| `system` | `interfaces/facade/system.py` | `health`、`recovery_state`、`list_configs`、`set_config`、`get_ai_config`、`set_ai_config`、`test_ai_config`、`list_thresholds`、`set_threshold`、`run_cleanup`、`list_cleanup_batches`、`list_export_tasks`、`trigger_backup`、`list_backups`、`verify_backup`、`restore_backup` |
 | `admin` | `interfaces/facade/admin.py` | 84 个方法，组合 5 个原有应用服务 + 报表 + CSV + 教室预约审核 + 行政班课程分配；见下文 2.2–2.6、2.12。 |
 
 Facade 的纪律：
@@ -122,12 +122,13 @@ Facade 的纪律：
 
 - 健康：`health`、`recovery_state`（只读 DB 健康、恢复态、限制与能力）。
 - 配置：`list_configs`、`set_config`（value_type 支持 `string/int/decimal/bool`，校验并审计）；阈值：`list_thresholds`、`set_threshold`（非负有限数）。
+- AI 服务配置：`get_ai_config`、`set_ai_config`（保存后立即生效；API Key 只写不读，仅返回 `api_key_configured`）、`test_ai_config`（使用已保存配置发一条连接测试并审计）。配置保存在 `ai_service_config(config_id=1)`，覆盖启动环境变量；无记录时回退 `ACADEMIC_AI_*`。
 - 运维：`run_cleanup`（干跑/执行、留存期、原因）、`list_cleanup_batches`、`list_export_tasks`、`trigger_backup`、`list_backups`、`verify_backup`、`restore_backup`。
 - 备份服务是本地目录冷备，依赖 `ACADEMIC_DATABASE_DATA_DIR`/`ACADEMIC_BACKUP_DIR`；内嵌 WKGDB 需要先 `stop()` 再备份/恢复。离线备份操作要求管理员会话；具体流程见 [operations.md](operations.md) 与 [embedded-wkgdb.md](../../embedded-wkgdb.md)。
 
 ### 2.12 AI 总结、教室预约、行政班课程分配
 
-- **`AiSummaryService`**（`application/ai/service.py`）：`summarize_student`/`summarize_teacher`/`summarize_counselor`，只向学生、教师、辅导员门面暴露（无管理员方法）。按角色显式校验 `role_codes` 与对应 `student.self/teacher.self/counselor.self` 权限，收集本人范围数据，关闭读事务后调用 `OpenAICompatibleChatClient`，再开写事务记录 `ai.summary.generate`。上下文不发送手机号/邮箱/身份证等敏感字段。配置开关 `ACADEMIC_AI_*`，详见 [special-features.md](../../special-features.md)。
+- **`AiSummaryService`**（`application/ai/service.py`）：`summarize_student`/`summarize_teacher`/`summarize_counselor`，只向学生、教师、辅导员门面暴露（无管理员方法）。按角色显式校验 `role_codes` 与对应 `student.self/teacher.self/counselor.self` 权限，收集本人范围数据，关闭读事务后调用 `OpenAICompatibleChatClient`，再开写事务记录 `ai.summary.generate`。上下文不发送手机号/邮箱/身份证等敏感字段。每次调用先由 `application/ai/runtime_config.py::resolve_ai_config` 读取 `ai_service_config`（无记录回退 `ACADEMIC_AI_*`），所以在管理员页面保存后立即生效。详见 [special-features.md](../../special-features.md)。
 - **`ClassroomReservationService`**（`application/classroom/service.py`）：可用教室、申请、本人列表、取消、管理员列表/审核；`pending/approved` 占用座位，剩余容量与教学排课冲突在写事务中检查。整间活动（`whole_room=true`）必须在申请时段没有任何 `pending/approved` 预约且无教学排课；座位占用按数据录入的实际 `classroom.capacity` 判断，不设 100 等硬性上限。`cancel_reservations_for_schedule` 由 `TeachingAdminService.create_schedule` 调用，教学任务优先自动取消冲突预约。
 - **`ClassCourseAssignmentService`**（`application/class_assignment/service.py`）：管理员按行政班一次分配多个教学班；给当前在籍在读学生自动选课，写 `enrollment`/`grade(draft)`/`enrollment_status_change`，必要时恢复 `dropped`；`(class_id, offering_id)` 唯一，已有分配不再重复选课或撤销学生退课。容量不足整笔请求回滚。强制预置不检查选课窗口/先修/个人时间冲突。
 
@@ -149,8 +150,8 @@ Facade 的纪律：
 
 - `client.py`：`WkgDbClient` 封装 `/api/v2` HTTP，服务账号登录、会话、`health()`、`execute/script`、读事务/写事务、连接重试与超时；`DbHealth`、`DbResult`、`DbColumn` 等数据类。
 - `errors.py`：`DbHttpError`、`DbSessionExpiredError` 等协议错误。
-- `schema.py`：38 张表、索引、触发器/约束的 SQL 定义（`SCHEMA_VERSION = 3`；`teacher.college_id` 外键、`legacy_department` 旧文本、两张预约/分配表）。**修改 schema 必须同时写迁移策略和更新 `schema_meta`**，当前初始化流程是版本化建表。
-- `schema_manager.py`：`SchemaManager.initialize()` 幂等建表；既有 schema 1/2 数据库补表后把 `schema.version` 升级为 3；2→3 的教师学院迁移先重命名旧列 `department→legacy_department`，再用 `ADD COLUMN` + `ADD CONSTRAINT` 两步新增真实外键（WKGDB 不支持 ALTER 内联 REFERENCES），按学院名称/编码回填，最后创建 `ix_teacher_college`；匹配不到的旧文本保留。不要用业务代码直接改了运行中数据库而没有初始化逻辑。
+- `schema.py`：39 张表、索引、触发器/约束的 SQL 定义（`SCHEMA_VERSION = 4`；新增 `ai_service_config`）。**修改 schema 必须同时写迁移策略和更新 `schema_meta`**，当前初始化流程是版本化建表。
+- `schema_manager.py`：`SchemaManager.initialize()` 幂等建表；既有 schema 1/2/3 数据库补表后把 `schema.version` 升级为 4。schema 2→3 的教师学院迁移先重命名旧列 `department→legacy_department`，再用 `ADD COLUMN` + `ADD CONSTRAINT` 两步新增真实外键（WKGDB 不支持 ALTER 内联 REFERENCES）；schema 3→4 只补建 `ai_service_config`。不要用业务代码直接改了运行中数据库而没有初始化逻辑。
 
 ### 4.2 repositories
 

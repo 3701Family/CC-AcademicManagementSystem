@@ -11,6 +11,59 @@ from academic_backend.interfaces.dto.common import PageRequest
 
 class SystemRepository(BaseRepository):
     # ----------------------------------------------------------------- config
+    def get_ai_config(self) -> dict[str, Any] | None:
+        return self._query_one(
+            "SELECT * FROM ai_service_config WHERE config_id = 1"
+        )
+
+    def save_ai_config(
+        self,
+        *,
+        enabled: bool,
+        base_url: str,
+        api_key: str | None,
+        model: str,
+        timeout_seconds: Decimal,
+        max_output_tokens: int,
+        temperature: Decimal,
+        updated_by: int,
+    ) -> None:
+        existing = self.get_ai_config()
+        if existing is None:
+            self._execute(
+                "INSERT INTO ai_service_config "
+                "(config_id, enabled, base_url, api_key, model, timeout_seconds, "
+                " max_output_tokens, temperature, updated_by) "
+                "VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8)",
+                (
+                    enabled,
+                    base_url,
+                    api_key,
+                    model,
+                    timeout_seconds,
+                    max_output_tokens,
+                    temperature,
+                    updated_by,
+                ),
+            )
+            return
+        self._execute(
+            "UPDATE ai_service_config SET enabled = $1, base_url = $2, "
+            "api_key = $3, model = $4, timeout_seconds = $5, "
+            "max_output_tokens = $6, temperature = $7, updated_by = $8, "
+            "updated_at = CURRENT_TIMESTAMP WHERE config_id = 1",
+            (
+                enabled,
+                base_url,
+                api_key,
+                model,
+                timeout_seconds,
+                max_output_tokens,
+                temperature,
+                updated_by,
+            ),
+        )
+
     def get_config(self, config_key: str) -> dict[str, Any] | None:
         return self._query_one(
             "SELECT * FROM system_config WHERE config_key = $1", (config_key,)

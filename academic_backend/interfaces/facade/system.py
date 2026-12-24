@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 from academic_backend.application.system.service import SystemService
+from academic_backend.interfaces.dto.ai_settings import (
+    AiConnectionTestDTO,
+    AiServiceConfigDTO,
+    SetAiServiceConfigRequest,
+)
 from academic_backend.interfaces.dto.common import OperationResult, PageResult
 from academic_backend.interfaces.dto.system import (
     BackupInfoDTO,
@@ -41,6 +46,17 @@ class SystemFacade:
 
     def set_config(self, token: str, request: SetConfigRequest) -> OperationResult:
         return self._service.set_config(token, request)
+
+    def get_ai_config(self, token: str) -> AiServiceConfigDTO:
+        return self._service.get_ai_config(token)
+
+    def set_ai_config(
+        self, token: str, request: SetAiServiceConfigRequest
+    ) -> OperationResult:
+        return self._service.set_ai_config(token, request)
+
+    def test_ai_config(self, token: str) -> AiConnectionTestDTO:
+        return self._service.test_ai_config(token)
 
     def list_thresholds(self, token: str) -> list[RuleThresholdDTO]:
         return self._service.list_thresholds(token)

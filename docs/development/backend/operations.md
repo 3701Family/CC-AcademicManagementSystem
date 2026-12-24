@@ -42,6 +42,9 @@
 | `ACADEMIC_AI_MODEL` | 默认 `gpt-4o-mini`；按服务商模型名配置 |
 | `ACADEMIC_AI_TIMEOUT_SECONDS` / `ACADEMIC_AI_MAX_OUTPUT_TOKENS` / `ACADEMIC_AI_TEMPERATURE` | 默认 30 秒 / 800（0 表示省略 max_tokens）/ 0.2（0–2） |
 | `ACADEMIC_BOOTSTRAP_ADMIN` / `ACADEMIC_BOOTSTRAP_ADMIN_PASSWORD` | 仅 `init-db` 首个管理员使用；也可用命令行参数 |
+
+**AI 服务配置优先在应用页面完成**：管理员登录后进入“系统运维 → AI 服务配置”，填写 Base URL、API Key、模型并启用后保存，立即生效（`system.set_ai_config`），同一页可测试连接（`system.test_ai_config`）。数据库 `ai_service_config` 有记录时覆盖上述 `ACADEMIC_AI_*` 环境变量；没有记录时才把环境变量/默认值作为首次预填回退。API Key 只写不读，页面与 API 不会回显。
+
 **安全规则**：WKGDB 服务账号口令和应用管理员口令是两套不同的口令。不要把口令写进仓库、命令行日志、文档或错误消息；`AppConfig` 的 `repr`/`sanitized()` 不输出口令，`info` 命令可用来核对脱敏配置。
 
 ## 3. 首次初始化
@@ -62,10 +65,10 @@ python -m academic_backend init-db `
 行为：
 
 1. 解析配置；按需启动内嵌 WKGDB。
-2. `SchemaManager.initialize()` 幂等建 38 张表；`seed_identity_defaults()` 写入内置角色/权限。既有 schema 数据库会自动补建缺失表和索引，并把 `schema.version` 原地升级到 3（不删改旧表数据）：1→2 补建 `class_course_assignment`、`classroom_reservation`；2→3 将 `teacher.department` 自由文本改名为 `legacy_department`，新增 `teacher.college_id` 外键（需分两步 `ADD COLUMN` + `ADD CONSTRAINT`，WKGDB 不支持 ALTER 内联 REFERENCES），按学院名称/编码回填，匹配不到的旧文本保留且 `college_id` 为空。
+2. `SchemaManager.initialize()` 幂等建 39 张表；`seed_identity_defaults()` 写入内置角色/权限。既有 schema 数据库会自动补建缺失表和索引，并把 `schema.version` 原地升级到 4（不删改旧表数据）：1→2 补建 `class_course_assignment`、`classroom_reservation`；2→3 将 `teacher.department` 自由文本改名为 `legacy_department`，新增 `teacher.college_id` 外键（需分两步 `ADD COLUMN` + `ADD CONSTRAINT`，WKGDB 不支持 ALTER 内联 REFERENCES），按学院名称/编码回填，匹配不到的旧文本保留且 `college_id` 为空；3→4 只补建 `ai_service_config` 表。
 3. `ensure_admin()` 校验用户名/口令策略；若同名账号已存在且是有效 admin，则返回原 account_id（不会重置口令）；若账号存在但不是 admin，则报业务规则错误。
 4. 结束后关闭本次 DB 客户端并停止自己启动的内嵌实例。
-5. 打印 `{status:"initialized", schema_version:3, admin_account_id:...}`。
+5. 打印 `{status:"initialized", schema_version:4, admin_account_id:...}`。
 
 **不要**在已有数据的生产库随意重复执行 `init-db` 来“重置管理员”；它不会重置已有 admin 的口令。忘记口令应通过已登录的管理员在账号管理中重置。
 

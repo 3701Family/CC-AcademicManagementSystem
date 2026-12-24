@@ -1,6 +1,6 @@
 # 前端路由与权限总表
 
-> 本表依据 `frontend/js/routes.js`（v1.1.1，69 条）整理；如果修改了路由元数据，请同步本表。**真正的授权以后端校验为准**，这里列的是前端 `Guard` 的导航条件与 `session.canAccess` 的过滤结果。
+> 本表依据 `frontend/js/routes.js`（v1.2.0，70 条）整理；如果修改了路由元数据，请同步本表。**真正的授权以后端校验为准**，这里列的是前端 `Guard` 的导航条件与 `session.canAccess` 的过滤结果。
 
 ## 阅读说明
 
@@ -109,6 +109,7 @@
 | --- | --- | --- | --- | --- |
 | `system.status` | `/system/status` | 系统状态 | `system-status` | `system.health.view` |
 | `system.configs` | `/system/configs` | 配置字典 | `system-configs` | `system.config.manage` |
+| `system.ai-service` | `/system/ai-service` | AI 服务配置 | `system-ai-service` | `system.config.manage` |
 | `system.thresholds` | `/system/thresholds` | 规则阈值 | `system-thresholds` | `system.config.manage` |
 | `system.backups` | `/system/backups` | 备份管理 | `system-backups` | `system.backup.manage`；且 role ∈ {admin} |
 | `system.cleanup` | `/system/cleanup` | 数据清理 | `system-cleanup` | `system.cleanup.manage` |

@@ -1,7 +1,7 @@
 # 前端交接总览
 
 > 交接范围：`frontend/` 下全部前端代码，以及 `desktop/` 中直接为前端服务的静态服务器、桥接、配置注入和窗口壳。
-> 基线：v1.1.1（教师所属学院外键 + 全站实体选择器改为搜索式下拉；上一版 v1.1.0 已接入 AI 总结、教室预约、行政班课程分配与 ZIP 批量导入）。
+> 基线：v1.2.0（应用内 AI 服务配置页；v1.1.1 教师所属学院外键 + 全站实体选择器改为搜索式下拉；v1.1.0 已接入 AI 总结、教室预约、行政班课程分配与 ZIP 批量导入）。
 > 适用对象：接手维护、测试或二次开发本系统前端的开发人员。
 
 > 目录索引：[开发交接文档目录](../README.md)。本文件是前端/桌面部分的入口。
@@ -12,7 +12,7 @@
 | --- | --- |
 | [前端架构与运行原理](frontend-architecture.md) | 分层与依赖、三种运行模式、启动链路、路由与守卫、页面栈、API/缓存/幂等、事件、弹层、主题、桌面桥接 |
 | [前端模块清单](frontend-modules.md) | 每个入口、core、component、chart、页面、样式与桌面配合模块的职责和 API |
-| [路由与权限总表](frontend-route-map.md) | 69 条路由的路径、layout、组件、守卫条件和页面说明 |
+| [路由与权限总表](frontend-route-map.md) | 70 条路由的路径、layout、组件、守卫条件和页面说明 |
 | [维护与验收指南](frontend-work-guide.md) | 运行/调试、添加页面与 API 的标准做法、危险区、测试现状、已知限制与待办 |
 
 填表业务文档（给管理员使用，不是开发文档）：[CSV 模板填写指南](../../csv-template-guide.md)、[CSV 批量导入导出](../../csv-import-export.md)。
@@ -21,7 +21,7 @@
 
 - **零构建**：原生 HTML + CSS + ES Modules，没有 npm、TypeScript、JSX、打包器或前端模板引擎。改完 JS/CSS 刷新页面即可看到变化（打包桌面版需要重建）。
 - **一个应用对象**：`frontend/js/app.js` 创建单例 `AcademicApp`，挂到 `window.academicApp`。它负责启动、会话、路由栈、页面渲染、健康状态、主题和全局操作。
-- **路由即元数据**：`js/routes.js` 中的 69 条记录同时决定守卫条件、侧栏可见性、标题、懒加载组件名。`js/menu.js` 只是把路由按角色组织成菜单，不另建权限体系。
+- **路由即元数据**：`js/routes.js` 中的 70 条记录同时决定守卫条件、侧栏可见性、标题、懒加载组件名。`js/menu.js` 只是把路由按角色组织成菜单，不另建权限体系。
 - **页面是函数**：每个页面导出 `async render(ctx)`，通过 `ctx.app.api` 调用后端 facade，返回 DOM 根节点。页面没有类、没有组件生命周期；清理逻辑通过 `ctx.onCleanup(fn)` 注册。
 - **后端是数据与权限的唯一权威**：前端通过 `POST /api/{facade}/{method}` 调用 JSON Facade；角色的菜单、路由守卫、`data-write` 都是体验层，不能替代后端权限校验。
 - **离线与桌面**：图表库本地内置（`frontend/assets/vendor/echarts/echarts.min.js`）。桌面版由 Python 起一个回环静态服务器，实时把 `/js/config.js` 替换成带真实 API 地址与启动参数的配置；`window.pywebview.api` 提供少量原生能力。
@@ -36,13 +36,13 @@ frontend/
   js/
     app.js                   AcademicApp 单例与全局编排
     config.js                浏览器开发时的 window.__ACADEMIC_CONFIG__
-    routes.js                69 条路由元数据（单一真源）
+routes.js                70 条路由元数据（单一真源）
     menu.js                  由 session 权限过滤的导航菜单
     page-loader.js           路由 component → 动态 import → render 函数
     core/                    15 个基础设施模块（API、Session、Router、Guard…）
     components/              18 个通用 UI / 布局组件（含搜索式实体选择）
     charts/                  2 个图表模块（加载器/主题适配 + option 工厂）
-    pages/                   66 个页面与页面工具模块（按角色分目录）
+pages/                   67 个页面与页面工具模块（按角色分目录）
 desktop/
   static_server.py           本地回环静态服务器 + 配置注入
   bridge.py                  pywebview js_api：保存/定位文件、偏好、管理员初始化、维护控制、后端地址
