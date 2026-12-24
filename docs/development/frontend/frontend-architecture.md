@@ -11,7 +11,7 @@
 - **服务端权威**：所有数据来自 HTTP facade；菜单/守卫/按钮只是 UX。真正的授权、业务规则、审计在后端服务中执行。
 - **离线自包含**：图表库从 `frontend/assets/vendor/echarts/echarts.min.js` 按需加载，不访问 CDN；其余 CSS/SVG 图标都内置。
 
-代码基线为 v1.1.1 的 `frontend/`（含 v1.1.0 的 AI 总结、教室预约、行政班课程分配、ZIP 批量导入，以及 v1.1.1 的教师学院外键与搜索式实体选择）。当前没有前端构建产物目录：`frontend/` 本身就是运行时资源。
+代码基线为 v1.2.0 的 `frontend/`（含 v1.1.0 的 AI 总结、教室预约、行政班课程分配、ZIP 批量导入，v1.1.1 的教师学院外键与搜索式实体选择，以及 v1.2.0 的应用内 AI 服务配置页）。当前没有前端构建产物目录：`frontend/` 本身就是运行时资源。
 
 ## 2. 分层与依赖方向
 
@@ -71,7 +71,7 @@ window.__ACADEMIC_CONFIG__ = {
 | `desktop` | 桌面入口注入 `true` | 诊断/模式识别（`mode` 是主要依据） |
 | `bootstrapRequired` | 一体化首次初始化是否为真 | `app.boot()` 重定向 `#/setup` |
 | `preferences` | 主题/密度默认值（来自 Python `ConfigStore`） | `app.applyPreferences()`；之后由 localStorage 覆盖 |
-| `version` | `APP_VERSION`（桌面） | 可做诊断；侧栏底部读取此值，浏览器模式未注入时回退 `1.1.1` |
+| `version` | `APP_VERSION`（桌面） | 可做诊断；侧栏底部读取此值，浏览器模式未注入时回退 `1.2.0` |
 
 **注入不在 HTML 里写死**：`index.html` 固定引用 `js/config.js`，静态服务器拦截该路径并从 `config_provider` 实时生成，所以独立前端修改后端地址后不需要重新打包。
 

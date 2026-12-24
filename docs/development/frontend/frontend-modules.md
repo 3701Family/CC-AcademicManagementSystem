@@ -40,7 +40,7 @@
 | 文件 | 导出 / 职责 |
 | --- | --- |
 | `app-shell.js` | `createAppShell(app)`：拼装侧栏/顶栏/维护横幅/页面滚动区 `#page-scroll`、`#page-content`；返回 `{element, sidebar, topbar, pageScroll, pageContent, update,destroy,...}`。监听维护横幅按钮 → 备份页或 refreshHealth；backdrop 关侧栏。 |
-| `sidebar.js` | `createSidebar(app)`：品牌头、`data-sidebar-scroll`、底部“本地离线资源 v{app.config.version}”（浏览器模式回退 1.1.1）；用 `getMenu` 渲染；`activeFor` 支持详情页高亮；分组展开状态 localStorage `academic.nav.groups.v1`；点击 `app.navigate(route)`；返回带 `.refresh()` 的 aside。 |
+| `sidebar.js` | `createSidebar(app)`：品牌头、`data-sidebar-scroll`、底部“本地离线资源 v{app.config.version}”（浏览器模式回退 1.2.0）；用 `getMenu` 渲染；`activeFor` 支持详情页高亮；分组展开状态 localStorage `academic.nav.groups.v1`；点击 `app.navigate(route)`；返回带 `.refresh()` 的 aside。 |
 | `topbar.js` | `createTopbar(app)` / `updateTopbar(el,app)`：标题/角色工作空间、当前学期 chip（无权限禁用；`teaching.semester.manage` 可开切换器）、健康 pill、主题/密度/任务中心按钮、用户下拉（个人中心/任务中心/退出）。document click 关闭下拉，`element._cleanup` 供 shell.destroy 调用。 |
 | `form-panel.js` | `openFormDialog({title,subtitle,fields,initial,...onSubmit,allowInMaintenance})` → Promise；`formField(label,name,type,extra)` 辅助。字段渲染/校验/收集、字段错误、错误横幅、提交锁、Enter 提交（原生 form submit）。`type:"select"/"checkboxes"` 加 `searchable:true` 会渲染搜索式单选/多选，并在 openOverlay 后 `enhanceSearchableSelects`；选项保留 `keywords`。 |
 | `data-table.js` | `renderDataTable({columns,rows,loading,emptyTitle,emptyDescription,rowKey,onRowClick,rowClass,tableClass})` 返回 `.table-wrap`；loading 骨架、空态、列 render、行点击排除按钮/链接/输入等。 |
