@@ -37,6 +37,13 @@ class AppConfig:
     backup_dir: Path | None = None
     export_dir: Path | None = None
     log_level: str = "INFO"
+    ai_enabled: bool = False
+    ai_base_url: str = "https://api.openai.com/v1"
+    ai_api_key: str = field(default="", repr=False)
+    ai_model: str = "gpt-4o-mini"
+    ai_timeout_seconds: float = 30.0
+    ai_max_output_tokens: int = 800
+    ai_temperature: float = 0.2
 
     def __post_init__(self) -> None:
         if self.auto_start_database:
@@ -78,6 +85,13 @@ class AppConfig:
             backup_dir=_optional_path("ACADEMIC_BACKUP_DIR"),
             export_dir=_optional_path("ACADEMIC_EXPORT_DIR"),
             log_level=env.get("ACADEMIC_LOG_LEVEL", "INFO"),
+            ai_enabled=_bool_env("ACADEMIC_AI_ENABLED", False),
+            ai_base_url=env.get("ACADEMIC_AI_BASE_URL", cls.ai_base_url).strip().rstrip("/"),
+            ai_api_key=env.get("ACADEMIC_AI_API_KEY", ""),
+            ai_model=env.get("ACADEMIC_AI_MODEL", cls.ai_model).strip(),
+            ai_timeout_seconds=float(env.get("ACADEMIC_AI_TIMEOUT_SECONDS", "30")),
+            ai_max_output_tokens=int(env.get("ACADEMIC_AI_MAX_OUTPUT_TOKENS", "800")),
+            ai_temperature=float(env.get("ACADEMIC_AI_TEMPERATURE", "0.2")),
         )
 
     def validate(self, require_credentials: bool = True) -> None:
@@ -100,6 +114,18 @@ class AppConfig:
             raise ValueError("ACADEMIC_WKGDB_STARTUP_TIMEOUT_SECONDS 必须大于 0")
         if self.log_level.upper() not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
             raise ValueError("ACADEMIC_LOG_LEVEL 不合法")
+        if self.ai_timeout_seconds <= 0:
+            raise ValueError("ACADEMIC_AI_TIMEOUT_SECONDS 必须大于 0")
+        if self.ai_max_output_tokens < 0:
+            raise ValueError("ACADEMIC_AI_MAX_OUTPUT_TOKENS 不能为负数")
+        if not 0 <= self.ai_temperature <= 2:
+            raise ValueError("ACADEMIC_AI_TEMPERATURE 必须在 0-2 之间")
+        if self.ai_enabled:
+            parsed_ai_url = urlparse(self.ai_base_url)
+            if parsed_ai_url.scheme not in {"http", "https"} or not parsed_ai_url.netloc:
+                raise ValueError("ACADEMIC_AI_BASE_URL 必须是 http(s)://host[:port][/path] 形式")
+            if not self.ai_model:
+                raise ValueError("ACADEMIC_AI_MODEL 不能为空")
 
     def sanitized(self) -> dict[str, object]:
         return {
@@ -116,4 +142,11 @@ class AppConfig:
                 str(self.database_data_dir) if self.database_data_dir else None
             ),
             "log_level": self.log_level,
+            "ai_enabled": self.ai_enabled,
+            "ai_base_url": self.ai_base_url,
+            "ai_model": self.ai_model,
+            "ai_timeout_seconds": self.ai_timeout_seconds,
+            "ai_max_output_tokens": self.ai_max_output_tokens,
+            "ai_temperature": self.ai_temperature,
+            "ai_api_key_configured": bool(self.ai_api_key),
         }

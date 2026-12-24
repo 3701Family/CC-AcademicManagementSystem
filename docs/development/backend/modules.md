@@ -9,12 +9,12 @@
 | 属性 | facade 文件 | 主要方法（完整列表以代码为准） |
 | --- | --- | --- |
 | `auth` | `interfaces/facade/auth.py` | `login`、`logout`、`current_user`、`change_password`、`get_permissions`、`submit_registration`、`submit_role_request` |
-| `student` | `interfaces/facade/student.py` | `profile`、`available_courses`、`selected_courses`、`enroll`、`drop`、`grades`、`evaluate`、`timetable`、`affiliation` |
-| `teacher` | `interfaces/facade/teacher.py` | `list_offerings`、`roster`、`enter_grades`、`submit_grades`、`request_grade_change`、`timetable`、`grade_statistics` |
-| `counselor` | `interfaces/facade/counselor.py` | `list_classes`、`list_class_students`、`class_grade_statistics`、`warning_students`、`scholarship_candidates`、`class_report` |
+| `student` | `interfaces/facade/student.py` | `profile`、`available_courses`、`selected_courses`、`enroll`、`drop`、`grades`、`evaluate`、`timetable`、`affiliation`、`ai_summary`、`available_classrooms`、`apply_classroom_reservation`、`list_my_classroom_reservations`、`cancel_classroom_reservation` |
+| `teacher` | `interfaces/facade/teacher.py` | `list_offerings`、`roster`、`enter_grades`、`submit_grades`、`request_grade_change`、`timetable`、`grade_statistics`、`ai_summary`、`available_classrooms`、`apply_classroom_reservation`、`list_my_classroom_reservations`、`cancel_classroom_reservation` |
+| `counselor` | `interfaces/facade/counselor.py` | `list_classes`、`list_class_students`、`class_grade_statistics`、`warning_students`、`scholarship_candidates`、`class_report`、`ai_summary`、`available_classrooms`、`apply_classroom_reservation`、`list_my_classroom_reservations`、`cancel_classroom_reservation` |
 | `reporting` | `interfaces/facade/reporting.py` | `enrollment_report`、`course_saturation`、`teacher_teaching_report`、`teacher_workload`、`room_utilization`、`top_courses`、`export_report` |
 | `system` | `interfaces/facade/system.py` | `health`、`recovery_state`、`list_configs`、`set_config`、`list_thresholds`、`set_threshold`、`run_cleanup`、`list_cleanup_batches`、`list_export_tasks`、`trigger_backup`、`list_backups`、`verify_backup`、`restore_backup` |
-| `admin` | `interfaces/facade/admin.py` | 80 个方法，组合 5 个应用服务 + 报表 + CSV；见下文 2.2–2.6。 |
+| `admin` | `interfaces/facade/admin.py` | 84 个方法，组合 5 个原有应用服务 + 报表 + CSV + 教室预约审核 + 行政班课程分配；见下文 2.2–2.6、2.12。 |
 
 Facade 的纪律：
 
@@ -62,6 +62,7 @@ Facade 的纪律：
 - 开课：`create_offering/list_offerings/get_offering/get_offering_detail`、`update_offering_status`、`assign_offering_teacher/list_offering_teachers`。
 - 排课：`create_schedule/list_schedules`、`classroom_timetable`。
 - 主要规则：学期状态 `planned→active→closed→archived`；开课状态 `draft→open→closed→finished`，部分可转 `cancelled`；开放前需要有效主讲教师；排课写入前检查教室和教师时间冲突（按周次与节次重叠）；权重和=100；最低开班人数≤容量。
+- 教学优先：`create_schedule` 成功写入排课后，在同一事务内自动把同教室、同学期、同星期且周次/节次重叠的 `pending/approved` 教室预约取消（`classroom_reservation.status='cancelled'`）并写 `classroom.reservation.auto_cancel` 审计；`OperationResult.data.cancelled_reservations` 返回数量。
 
 ### 2.5 管理：成绩流程（AcademicAdminService）— `application/admin/academic_service.py`
 
@@ -87,7 +88,7 @@ Facade 的纪律：
 - `enroll`：
   1. 学生账号必须关联学生档案，且 `student.status` 与 `study_status` 均为 `active`。
   2. 教学班必须 `open`；学期必须 `active`，今天由 `is_selection_open` 在选课窗口内（未配置窗口时退化为学期起止日期）。
-  3. 先修满足；容量未满（`increment_offering_enrolled` 条件增量防超卖）。
+  3. 先修满足；容量未满（`increment_offering_enrolled` 条件增量防超卖）；与本人当前 `enrolled` 课程排课在星期/节次/周次上有重叠时返回 `ConflictError`（同类同时段替代课程自然互斥）。
   4. 同一学生—教学班唯一：`enrolled` 已选是幂等 unchanged；`completed` 不允许重复选；`dropped` 可按状态机重新选课。
   5. 新选课创建 `grade(draft)`；写 `enrollment_status_change` 与审计；带幂等键时保存结果。
 - `drop`：只允许 `enrolled`→`dropped`，写入原因、状态变更、释放容量、审计和幂等；已退选再次调用是 unchanged。
@@ -123,13 +124,19 @@ Facade 的纪律：
 - 运维：`run_cleanup`（干跑/执行、留存期、原因）、`list_cleanup_batches`、`list_export_tasks`、`trigger_backup`、`list_backups`、`verify_backup`、`restore_backup`。
 - 备份服务是本地目录冷备，依赖 `ACADEMIC_DATABASE_DATA_DIR`/`ACADEMIC_BACKUP_DIR`；内嵌 WKGDB 需要先 `stop()` 再备份/恢复。离线备份操作要求管理员会话；具体流程见 [operations.md](operations.md) 与 [embedded-wkgdb.md](../../embedded-wkgdb.md)。
 
+### 2.12 AI 总结、教室预约、行政班课程分配
+
+- **`AiSummaryService`**（`application/ai/service.py`）：`summarize_student`/`summarize_teacher`/`summarize_counselor`，只向学生、教师、辅导员门面暴露（无管理员方法）。按角色显式校验 `role_codes` 与对应 `student.self/teacher.self/counselor.self` 权限，收集本人范围数据，关闭读事务后调用 `OpenAICompatibleChatClient`，再开写事务记录 `ai.summary.generate`。上下文不发送手机号/邮箱/身份证等敏感字段。配置开关 `ACADEMIC_AI_*`，详见 [special-features.md](../../special-features.md)。
+- **`ClassroomReservationService`**（`application/classroom/service.py`）：可用教室、申请、本人列表、取消、管理员列表/审核；`pending/approved` 占用座位，剩余容量与教学排课冲突在写事务中检查。`cancel_reservations_for_schedule` 由 `TeachingAdminService.create_schedule` 调用，教学任务优先自动取消冲突预约。
+- **`ClassCourseAssignmentService`**（`application/class_assignment/service.py`）：管理员按行政班一次分配多个教学班；给当前在籍在读学生自动选课，写 `enrollment`/`grade(draft)`/`enrollment_status_change`，必要时恢复 `dropped`；`(class_id, offering_id)` 唯一，已有分配不再重复选课或撤销学生退课。容量不足整笔请求回滚。强制预置不检查选课窗口/先修/个人时间冲突。
+
 ## 3. domain：实体和纯规则
 
 | 目录 | 实体（entities.py） | 主要规则（rules.py） |
 | --- | --- | --- |
 | `domain/identity` | `Person`、`UserAccount`、`AccountWithPerson`、`Role`、`Permission`、`RegistrationRequest`、`RoleRequest`、`AuditLog` | 用户名/角色码规范化与格式、口令策略、账号可登录、申请审核与禁用账号、角色权限修改限制 |
 | `domain/organization` | `College`、`Major`、`ClassGroup`、`Student`、`Counselor`、`Teacher`、`StudentClassMembership`、`CounselorAssignment` | 编码/年份、学籍状态、归属目标、辅导员负责班级唯一性 |
-| `domain/teaching` | `Course`、`Prerequisite`、`Semester`、`Classroom`、`CourseOffering`、`OfferingTeacher`、`Schedule` | 学分/学时、学期日期、学期/开课状态机、选课窗口、评价开放、权重、排课字段/冲突 |
+| `domain/teaching` | `Course`、`Prerequisite`、`Semester`、`Classroom`、`CourseOffering`、`OfferingTeacher`、`Schedule`、`ClassroomReservation` | 学分/学时、学期日期、学期/开课状态机、选课窗口、评价开放、权重、排课字段/冲突、教室预约基础校验与审核/取消状态机 |
 | `domain/academic` | `Enrollment`、`EnrollmentStatusChange`、`Grade`、`GradeChange`、`CourseEvaluation` | 选课状态机、成绩状态机、加权与绩点、先修、容量、评价分值/可评条件、修改审批 |
 | `domain/reporting` | — | 阈值、分数段、成绩汇总、预警等级、奖学金候选、饱和度/利用率、量化口径 |
 
@@ -141,8 +148,8 @@ Facade 的纪律：
 
 - `client.py`：`WkgDbClient` 封装 `/api/v2` HTTP，服务账号登录、会话、`health()`、`execute/script`、读事务/写事务、连接重试与超时；`DbHealth`、`DbResult`、`DbColumn` 等数据类。
 - `errors.py`：`DbHttpError`、`DbSessionExpiredError` 等协议错误。
-- `schema.py`：36 张表、索引、触发器/约束的 SQL 定义（`SCHEMA_VERSION = 1`）。**修改 schema 必须同时写迁移策略和更新 `schema_meta`**，当前初始化流程是版本化建表。
-- `schema_manager.py`：`SchemaManager.initialize()` 幂等建表；不要用业务代码直接改了运行中数据库而没有初始化逻辑。
+- `schema.py`：38 张表、索引、触发器/约束的 SQL 定义（`SCHEMA_VERSION = 2`；新增 `classroom_reservation`、`class_course_assignment`）。**修改 schema 必须同时写迁移策略和更新 `schema_meta`**，当前初始化流程是版本化建表。
+- `schema_manager.py`：`SchemaManager.initialize()` 幂等建表；既有 schema 1 数据库会补建新增独立表并把 `schema.version` 原地升级为 2。不要用业务代码直接改了运行中数据库而没有初始化逻辑。
 
 ### 4.2 repositories
 
@@ -152,6 +159,8 @@ Facade 的纪律：
 | `organization.py` | college/major/class_group/student/teacher/counselor/membership/assignment；当前班级、当前负责、归属关闭与变更 |
 | `teaching.py` | course/prerequisite/semester/classroom/offering/offering_teacher/schedule；当前学期、开课状态、名称快照、排课冲突查询、容量增减 |
 | `academic.py` | enrollment/status_change/grade/grade_change/course_evaluation；成绩行、选课行、已通过课程分数、完成选课批量更新 |
+| `classroom_reservation.py` | 教室预约写入、按日期/节次的占用座位查询、教学排课冲突查询、审核与取消 |
+| `class_assignment.py` | 行政班—教学班分配关系的查询与插入（唯一键幂等） |
 | `system.py` | system_config/rule_threshold/cleanup_batch/export_task |
 | `audit.py` | audit_log 插入与查询 |
 
@@ -169,6 +178,8 @@ Repository 返回领域 dataclass 或表示行的 dict；不处理 HTTP 或权�
 - `SystemQueryService`：配置、阈值、清理批次、导出任务。
 - `TimetableQueryService`：学生/教师/教室课表和学生归属。
 - `CsvTransferQueryService` / `CsvLookups`：CSV 导出与自然键查找。
+- `ClassroomReservationQueryService`：按编号/状态/教室/学期/日期/申请人筛选预约分页列表。
+- `ClassCourseAssignmentQueryService`：按行政班/教学班/学期筛选课程分配分页列表。
 
 ### 4.4 security、audit 与其他
 
@@ -177,6 +188,7 @@ Repository 返回领域 dataclass 或表示行的 dict；不处理 HTTP 或权�
 - `security/rbac.py`：权限码枚举、内置角色定义、`seed_identity_defaults`、`Authorizer`（`require` / `has_permission` / `is_admin`）。
 - `security/idempotency.py`：`IdempotencyStore`、`request_fingerprint`，持久化到 `idempotency_record`，与业务写在同一事务。
 - `audit/service.py`：`AuditService.record` 在 UoW 中插入审计并返回编号；审计查询走 IdentityQueryService。
+- `ai/openai_compatible.py`：`OpenAICompatibleChatClient`，POST `{ACADEMIC_AI_BASE_URL}/chat/completions`，Bearer 密钥、超时、响应解析、错误脱敏；`ChatCompletionClient` Protocol 便于测试注入假客户端。
 - `export/service.py`：CSV 报表导出辅助。
 - `backup/service.py`：`BackupService` 的冷备创建、列表、校验、恢复和操作日志（manifest）。
 - `retention/service.py`：`RetentionService.execute` 受控清理（白名单、留存期、原因、批次）。
@@ -185,8 +197,8 @@ Repository 返回领域 dataclass 或表示行的 dict；不处理 HTTP 或权�
 
 ## 5. interfaces
 
-- `facade/`：7 个门面 + `AdminFacade` 组合。AdminFacade 组合 `AdminService`(身份/审批)、`OrganizationAdminService`、`TeachingAdminService`、`AcademicAdminService`、`ReportingService`、`CsvTransferService`、`CsvArchiveImportService`。
-- `dto/`：按域拆分 `academic.py`、`identity.py`、`organization.py`、`teaching.py`、`reporting.py`、`system.py`、`timetable.py`、`data_transfer.py`、`common.py`、`serialize.py`。字段名是 HTTP JSON 的公开契约，重命名/删除会破坏调用方和生成文档。
+- `facade/`：7 个门面 + `AdminFacade` 组合。AdminFacade 组合 `AdminService`(身份/审批)、`OrganizationAdminService`、`TeachingAdminService`、`AcademicAdminService`、`ReportingService`、`CsvTransferService`、`CsvArchiveImportService`、`ClassroomReservationService`、`ClassCourseAssignmentService`；学生/教师/辅导员门面共用 `AiSummaryService` 和 `ClassroomReservationService`。
+- `dto/`：按域拆分 `academic.py`、`identity.py`、`organization.py`、`teaching.py`、`reporting.py`、`system.py`、`timetable.py`、`data_transfer.py`、`ai.py`、`classroom_reservation.py`、`class_assignment.py`、`common.py`、`serialize.py`。字段名是 HTTP JSON 的公开契约，重命名/删除会破坏调用方和生成文档。
 - `errors/`：`ErrorCode`、`AppError` 及 `ValidationError`、`AuthenticationError`、`PermissionDeniedError`、`NotFoundError`、`ConflictError`、`BusinessRuleError`、`IdempotencyConflictError`、`DatabaseError`、`ServiceUnavailableError`、`InternalError`。
 - DTO 校验分为 dataclass 字段层（如 `PageRequest` 校验 page≥1）和 business rule 层（domain）；入参类型错误不应靠 HTTP 层单独拦截。
 

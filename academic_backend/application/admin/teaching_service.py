@@ -6,6 +6,9 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from academic_backend.application.auth.service import AuthService
+from academic_backend.application.classroom.service import (
+    cancel_reservations_for_schedule,
+)
 from academic_backend.config.settings import AppConfig
 from academic_backend.domain.organization import rules as organization_rules
 from academic_backend.domain.teaching import rules as teaching_rules
@@ -638,12 +641,26 @@ class TeachingAdminService:
                 target_id=schedule_id,
                 detail={"offering_id": offering.offering_id, "classroom_id": classroom.classroom_id},
             )
+            cancelled_reservations = cancel_reservations_for_schedule(
+                uow,
+                audit=self._audit,
+                actor=principal,
+                schedule_id=schedule_id,
+                classroom_id=classroom.classroom_id,
+                semester_id=offering.semester_id,
+                weekday=request.weekday,
+                start_week=request.start_week,
+                end_week=request.end_week,
+                start_period=request.start_period,
+                end_period=request.end_period,
+            )
         return OperationResult(
             operation="teaching.schedule.create",
             resource_type="schedule",
             resource_id=schedule_id,
             status="created",
             audit_id=audit_id,
+            data={"cancelled_reservations": cancelled_reservations},
         )
 
     def list_schedules(self, token: str, offering_id: int) -> list[ScheduleDTO]:

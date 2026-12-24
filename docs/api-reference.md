@@ -29,11 +29,16 @@ CSV 数据集与列定义见 [csv-import-export.md](csv-import-export.md)。
 | HTTP 路由 | Python 调用 | 请求体参数 |
 | --- | --- | --- |
 | `POST /api/student/affiliation` | `student.affiliation(token)` | 无 |
+| `POST /api/student/ai_summary` | `student.ai_summary(token, request: StudentAiSummaryRequest)` | `request: StudentAiSummaryRequest` |
+| `POST /api/student/apply_classroom_reservation` | `student.apply_classroom_reservation(token, request: ClassroomReservationApplyRequest)` | `request: ClassroomReservationApplyRequest` |
+| `POST /api/student/available_classrooms` | `student.available_classrooms(token, request: ClassroomAvailabilityRequest)` | `request: ClassroomAvailabilityRequest` |
 | `POST /api/student/available_courses` | `student.available_courses(token, request: StudentCourseQueryRequest)` | `request: StudentCourseQueryRequest` |
+| `POST /api/student/cancel_classroom_reservation` | `student.cancel_classroom_reservation(token, request: ClassroomReservationCancelRequest)` | `request: ClassroomReservationCancelRequest` |
 | `POST /api/student/drop` | `student.drop(token, request: DropRequest)` | `request: DropRequest` |
 | `POST /api/student/enroll` | `student.enroll(token, request: EnrollRequest)` | `request: EnrollRequest` |
 | `POST /api/student/evaluate` | `student.evaluate(token, request: EvaluationRequest)` | `request: EvaluationRequest` |
 | `POST /api/student/grades` | `student.grades(token, request: StudentCourseQueryRequest)` | `request: StudentCourseQueryRequest` |
+| `POST /api/student/list_my_classroom_reservations` | `student.list_my_classroom_reservations(token, request: ClassroomReservationQueryRequest)` | `request: ClassroomReservationQueryRequest` |
 | `POST /api/student/profile` | `student.profile(token)` | 无 |
 | `POST /api/student/selected_courses` | `student.selected_courses(token, request: StudentCourseQueryRequest)` | `request: StudentCourseQueryRequest` |
 | `POST /api/student/timetable` | `student.timetable(token, request: TimetableQueryRequest)` | `request: TimetableQueryRequest` |
@@ -42,8 +47,13 @@ CSV 数据集与列定义见 [csv-import-export.md](csv-import-export.md)。
 
 | HTTP 路由 | Python 调用 | 请求体参数 |
 | --- | --- | --- |
+| `POST /api/teacher/ai_summary` | `teacher.ai_summary(token, request: TeacherAiSummaryRequest)` | `request: TeacherAiSummaryRequest` |
+| `POST /api/teacher/apply_classroom_reservation` | `teacher.apply_classroom_reservation(token, request: ClassroomReservationApplyRequest)` | `request: ClassroomReservationApplyRequest` |
+| `POST /api/teacher/available_classrooms` | `teacher.available_classrooms(token, request: ClassroomAvailabilityRequest)` | `request: ClassroomAvailabilityRequest` |
+| `POST /api/teacher/cancel_classroom_reservation` | `teacher.cancel_classroom_reservation(token, request: ClassroomReservationCancelRequest)` | `request: ClassroomReservationCancelRequest` |
 | `POST /api/teacher/enter_grades` | `teacher.enter_grades(token, request: EnterGradesRequest)` | `request: EnterGradesRequest` |
 | `POST /api/teacher/grade_statistics` | `teacher.grade_statistics(token, offering_id: int)` | `offering_id: int` |
+| `POST /api/teacher/list_my_classroom_reservations` | `teacher.list_my_classroom_reservations(token, request: ClassroomReservationQueryRequest)` | `request: ClassroomReservationQueryRequest` |
 | `POST /api/teacher/list_offerings` | `teacher.list_offerings(token, request: OfferingQueryRequest)` | `request: OfferingQueryRequest` |
 | `POST /api/teacher/request_grade_change` | `teacher.request_grade_change(token, request: GradeChangeRequest)` | `request: GradeChangeRequest` |
 | `POST /api/teacher/roster` | `teacher.roster(token, request: RosterQueryRequest)` | `request: RosterQueryRequest` |
@@ -55,6 +65,7 @@ CSV 数据集与列定义见 [csv-import-export.md](csv-import-export.md)。
 | HTTP 路由 | Python 调用 | 请求体参数 |
 | --- | --- | --- |
 | `POST /api/admin/add_prerequisite` | `admin.add_prerequisite(token, request: AddPrerequisiteRequest)` | `request: AddPrerequisiteRequest` |
+| `POST /api/admin/assign_class_courses` | `admin.assign_class_courses(token, request: ClassCourseAssignmentRequest)` | `request: ClassCourseAssignmentRequest` |
 | `POST /api/admin/assign_counselor` | `admin.assign_counselor(token, request: AssignCounselorRequest)` | `request: AssignCounselorRequest` |
 | `POST /api/admin/assign_offering_teacher` | `admin.assign_offering_teacher(token, request: AssignOfferingTeacherRequest)` | `request: AssignOfferingTeacherRequest` |
 | `POST /api/admin/change_student_class` | `admin.change_student_class(token, request: ChangeStudentClassRequest)` | `request: ChangeStudentClassRequest` |
@@ -94,7 +105,9 @@ CSV 数据集与列定义见 [csv-import-export.md](csv-import-export.md)。
 | `POST /api/admin/import_csv_archive` | `admin.import_csv_archive(token, request: CsvArchiveImportRequest)` | `request: CsvArchiveImportRequest` |
 | `POST /api/admin/list_accounts` | `admin.list_accounts(token, request: AccountQueryRequest)` | `request: AccountQueryRequest` |
 | `POST /api/admin/list_audit` | `admin.list_audit(token, request: AuditQueryRequest)` | `request: AuditQueryRequest` |
+| `POST /api/admin/list_class_course_assignments` | `admin.list_class_course_assignments(token, request: ClassCourseAssignmentQueryRequest)` | `request: ClassCourseAssignmentQueryRequest` |
 | `POST /api/admin/list_classes` | `admin.list_classes(token, request: ClassQueryRequest)` | `request: ClassQueryRequest` |
+| `POST /api/admin/list_classroom_reservations` | `admin.list_classroom_reservations(token, request: ClassroomReservationQueryRequest)` | `request: ClassroomReservationQueryRequest` |
 | `POST /api/admin/list_classrooms` | `admin.list_classrooms(token, request: ClassroomQueryRequest)` | `request: ClassroomQueryRequest` |
 | `POST /api/admin/list_colleges` | `admin.list_colleges(token, request: CollegeQueryRequest)` | `request: CollegeQueryRequest` |
 | `POST /api/admin/list_counselor_assignments` | `admin.list_counselor_assignments(token, class_id: int)` | `class_id: int` |
@@ -119,6 +132,7 @@ CSV 数据集与列定义见 [csv-import-export.md](csv-import-export.md)。
 | `POST /api/admin/lock_grades` | `admin.lock_grades(token, request: OfferingGradeActionRequest)` | `request: OfferingGradeActionRequest` |
 | `POST /api/admin/publish_grades` | `admin.publish_grades(token, request: OfferingGradeActionRequest)` | `request: OfferingGradeActionRequest` |
 | `POST /api/admin/reset_password` | `admin.reset_password(token, request: ResetPasswordRequest)` | `request: ResetPasswordRequest` |
+| `POST /api/admin/review_classroom_reservation` | `admin.review_classroom_reservation(token, request: ClassroomReservationReviewRequest)` | `request: ClassroomReservationReviewRequest` |
 | `POST /api/admin/review_grade_change` | `admin.review_grade_change(token, request: GradeChangeReviewRequest)` | `request: GradeChangeReviewRequest` |
 | `POST /api/admin/review_registration` | `admin.review_registration(token, request: RegistrationReviewRequest)` | `request: RegistrationReviewRequest` |
 | `POST /api/admin/review_role_request` | `admin.review_role_request(token, request: RoleRequestReviewRequest)` | `request: RoleRequestReviewRequest` |
@@ -139,10 +153,15 @@ CSV 数据集与列定义见 [csv-import-export.md](csv-import-export.md)。
 
 | HTTP 路由 | Python 调用 | 请求体参数 |
 | --- | --- | --- |
+| `POST /api/counselor/ai_summary` | `counselor.ai_summary(token, request: CounselorAiSummaryRequest)` | `request: CounselorAiSummaryRequest` |
+| `POST /api/counselor/apply_classroom_reservation` | `counselor.apply_classroom_reservation(token, request: ClassroomReservationApplyRequest)` | `request: ClassroomReservationApplyRequest` |
+| `POST /api/counselor/available_classrooms` | `counselor.available_classrooms(token, request: ClassroomAvailabilityRequest)` | `request: ClassroomAvailabilityRequest` |
+| `POST /api/counselor/cancel_classroom_reservation` | `counselor.cancel_classroom_reservation(token, request: ClassroomReservationCancelRequest)` | `request: ClassroomReservationCancelRequest` |
 | `POST /api/counselor/class_grade_statistics` | `counselor.class_grade_statistics(token, request: ClassStatisticsRequest)` | `request: ClassStatisticsRequest` |
 | `POST /api/counselor/class_report` | `counselor.class_report(token, request: ClassReportRequest)` | `request: ClassReportRequest` |
 | `POST /api/counselor/list_class_students` | `counselor.list_class_students(token, class_id: int, page: PageRequest)` | `class_id: int`<br>`page: PageRequest` |
 | `POST /api/counselor/list_classes` | `counselor.list_classes(token, request: ClassQueryRequest)` | `request: ClassQueryRequest` |
+| `POST /api/counselor/list_my_classroom_reservations` | `counselor.list_my_classroom_reservations(token, request: ClassroomReservationQueryRequest)` | `request: ClassroomReservationQueryRequest` |
 | `POST /api/counselor/scholarship_candidates` | `counselor.scholarship_candidates(token, request: ScholarshipCandidateRequest)` | `request: ScholarshipCandidateRequest` |
 | `POST /api/counselor/warning_students` | `counselor.warning_students(token, request: ClassWarningRequest)` | `request: ClassWarningRequest` |
 
@@ -181,10 +200,10 @@ CSV 数据集与列定义见 [csv-import-export.md](csv-import-export.md)。
 | 门面 | 公开方法数 |
 | --- | --- |
 | `auth` | 7 |
-| `student` | 9 |
-| `teacher` | 7 |
-| `admin` | 80 |
-| `counselor` | 6 |
+| `student` | 14 |
+| `teacher` | 12 |
+| `admin` | 84 |
+| `counselor` | 11 |
 | `reporting` | 7 |
 | `system` | 13 |
 

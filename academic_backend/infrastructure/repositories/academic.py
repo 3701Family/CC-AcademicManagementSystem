@@ -140,6 +140,42 @@ class AcademicRepository(BaseRepository):
         )
         return [int(row["offering_id"]) for row in rows]
 
+    def list_student_schedule_conflicts(
+        self,
+        student_id: int,
+        *,
+        semester_id: int,
+        weekday: int,
+        start_period: int,
+        end_period: int,
+        start_week: int,
+        end_week: int,
+    ) -> list[dict[str, Any]]:
+        """active（enrolled）选课中与指定星期/节次/周次重叠的排课。"""
+
+        return self._query(
+            "SELECT s.schedule_id, s.offering_id, s.weekday, s.start_period, "
+            "       s.end_period, s.start_week, s.end_week, "
+            "       o.course_code_snapshot, o.course_name_snapshot, o.section_no "
+            "FROM schedule s "
+            "JOIN course_offering o ON o.offering_id = s.offering_id "
+            "JOIN enrollment e ON e.offering_id = o.offering_id "
+            "WHERE e.student_id = $1 AND o.semester_id = $2 "
+            "  AND e.status = 'enrolled' AND s.weekday = $3 "
+            "  AND s.start_period <= $5 AND s.end_period >= $4 "
+            "  AND s.start_week <= $7 AND s.end_week >= $6 "
+            "ORDER BY s.schedule_id",
+            (
+                student_id,
+                semester_id,
+                weekday,
+                start_period,
+                end_period,
+                start_week,
+                end_week,
+            ),
+        )
+
     def list_student_enrollment_rows(
         self,
         student_id: int,

@@ -2,7 +2,7 @@
 
 > 本手册只覆盖后端：`academic_backend/`、`academic_http/`、`academic_wkgdb/`、`vendor/wkgdb/`。前端交接不在本目录。
 >
-> 文档基线：`develop` 分支的 2026-12-24 快照。后端 Python 包版本 `0.1.0`，数据库 `schema_version = 1`。
+> 文档基线：`develop` 分支的 2026-12-24 快照。后端 Python 包版本 `0.1.0`，数据库 `schema_version = 2`。
 > 如果本文的数字、方法名与代码不一致，以当前代码、自动生成的 [API 参考](../../api-reference.md) 和测试为准。
 
 ## 先读这一页
@@ -33,11 +33,11 @@ WkgDbClient（HTTP 适配器）→ WKGDB HTTP/API v2 → 内嵌或外部 WKGDB
 
 | 项目 | 当前值 |
 | --- | ---: |
-| 数据库表 | 36（含 `schema_meta`） |
+| 数据库表 | 38（含 `schema_meta`） |
 | 对外 Facade | 7 |
-| 对外公开方法 | 129 |
-| AdminFacade 方法 | 80（身份 21、组织 21、教学 23、成绩审批 4、报表 7、CSV 4） |
-| 后端测试方法 | 105 |
+| 对外公开方法 | 148 |
+| AdminFacade 方法 | 84（身份 21、组织 21、教学 23、成绩审批 4、报表 7、CSV 4、教室预约 2、行政班分配 2） |
+| 后端测试方法 | 127 |
 | HTTP 网关测试方法 | 35 |
 | 后端运行期第三方 Python 依赖 | 0（标准库 + 内嵌 WKGDB 可执行文件） |
 
@@ -49,6 +49,9 @@ Facade 方法数来自当前 `academic_backend/interfaces/facade/*.py`；测试�
 - **组织与人员**：学院、专业、班级、教师、辅导员、学生、班级归属变更、辅导员负责班级。当前归属/负责有历史和唯一性约束。
 - **教学资源**：课程、先修关系、学期、教室、开课教学班、主讲及聘任教师、排课（教室与教师时间冲突检查）、学期状态与当前学期。
 - **学业过程**：选课/退课（容量、先修、时间窗口、学籍状态、幂等）；成绩录入、提交、锁定、发布；已锁定/已发布成绩的修改申请与审批；课程评价；成绩加权、绩点、及格与统计口径。
+- **AI 总结**：学生/教师/辅导员基于本人可见数据调用摘要；按 OpenAI Chat Completions 协议接入任意兼容模型服务，环境变量配置、密钥脱敏、模型错误统一为 503、生成写审计。没有管理员 AI 门面，管理员单独角色不能冒用。
+- **教室预约**：教学任务优先；学生在空档按座位申请自习，也可以整间申请活动；学生、教师、辅导员均可申请，按教室容量/时段占用防冲突，管理员审核、申请人取消；新排课自动取消冲突预约。
+- **行政班课程分配**：管理员按行政班一次分配多个教学班课程，给目标班当前在籍在读学生自动选课；强制预置不检查选课窗口/先修/个人时间冲突但受容量硬约束；学生仍可退课；学生自选课增加同时间排课冲突检查，同类替代课程自然互斥。
 - **查询与报表**：学生/教师课表、班级学生与归属、选课报表、课程饱和度、教师授课与工作量、教室占用、Top N、成绩分段、学业预警、奖学金候选、班级报表、报表导出。
 - **系统运维**：健康与恢复状态、配置字典、规则阈值、导出任务、冷备/校验/恢复、受控清理与清理批次。
 - **数据交换**：15 个管理员基础数据集的 CSV 导出、模板、单表导入；另有 ZIP 压缩包批量导入，按数据集依赖顺序逐个解析、返回逐文件结果并带资源上限（逐行错误、自然键判重、部分成功语义）。有 Python Facade、HTTP JSON 与 HTTP 文件上传/下载入口。
@@ -60,10 +63,11 @@ Facade 方法数来自当前 `academic_backend/interfaces/facade/*.py`；测试�
 | --- | --- |
 | [architecture.md](architecture.md) | 分层与依赖方向是什么？启动、读路径、写路径、事务、权限、审计如何串起来？新增功能该放哪一层？ |
 | [modules.md](modules.md) | 每个包/服务/基础设施类的职责、关键文件和关键方法是什么？哪段代码在做什么？ |
-| [data-model-and-rules.md](data-model-and-rules.md) | 36 张表如何分组？重要唯一约束、状态机、选课/成绩/绩点/阈值规则是什么？ |
+| [data-model-and-rules.md](data-model-and-rules.md) | 38 张表如何分组？重要唯一约束、状态机、选课/成绩/绩点/阈值规则是什么？ |
 | [operations.md](operations.md) | 如何初始化、启动、配置、导入 CSV、日常排障、冷备恢复？数据与日志在哪里？ |
 | [testing.md](testing.md) | 测试怎么跑？哪些要真实 WKGDB？哪些路径已验证？手工验收怎么做？ |
 | [handover-checklist.md](handover-checklist.md) | 接手时必须知道的坑、当前限制、容易改坏的地方、建议的后续改进是什么？ |
+| [special-features.md](../../special-features.md) | AI 总结、教室预约、行政班课程分配：配置、接口、规则和迁移说明（仅后端）。 |
 
 ## 推荐阅读顺序
 
@@ -88,6 +92,9 @@ academic_backend/
     admin/                   AdminService + OrganizationAdminService + TeachingAdminService
                               + AcademicAdminService + CsvTransferService
                               + CsvArchiveImportService
+    ai/                      AiSummaryService：OpenAI 兼容模型总结（学生/教师/辅导员）
+    classroom/               ClassroomReservationService：教室占用、审核、教学优先取消
+    class_assignment/        ClassCourseAssignmentService：行政班批量自动选课
     student/                 选课、退课、成绩、评价、课表、归属
     teacher/                 本人教学班、名单、成绩、修改申请、统计
     counselor/               本人负责班级、班级学生、预警、奖学金候选、报表
@@ -95,6 +102,7 @@ academic_backend/
     system/                  健康、配置、阈值、清理、备份恢复
   infrastructure/
     db_adapter/              WKGDB HTTP 客户端、错误翻译、schema、SchemaManager
+    ai/                      OpenAI Chat Completions 兼容客户端
     repositories/            各域写模型与行到领域对象的映射
     query_services/          各域只读视图/聚合
     unit_of_work/            事务会话包装，绑定一次事务的 Repository/Query
@@ -136,6 +144,7 @@ python -m academic_backend info
 | HTTP 网关传输协议、令牌、信封、CSV 文件接口 | [docs/http-api.md](../../http-api.md) / [academic_http/README.md](../../../academic_http/README.md) |
 | CSV 数据集、列、导入顺序、模式和审计 | [docs/csv-import-export.md](../../csv-import-export.md) |
 | CSV 模板逐列填写指南 | [docs/csv-template-guide.md](../../csv-template-guide.md) |
+| AI 总结、教室预约、行政班课程分配 | [docs/special-features.md](../../special-features.md) |
 | 内嵌 WKGDB 的运行、配置、冷备与外部数据库 | [docs/embedded-wkgdb.md](../../embedded-wkgdb.md) |
 | WKGDB HTTP/JSON 通讯协议 | [docs/Communication-Protocol-v2.md](../../Communication-Protocol-v2.md) |
 | 原始后端架构设计稿 | [docs/学业管理系统后端架构.txt](../../学业管理系统后端架构.txt) |

@@ -8,6 +8,10 @@ from academic_backend.application.admin.csv_service import CsvTransferService
 from academic_backend.application.admin.organization_service import OrganizationAdminService
 from academic_backend.application.admin.service import AdminService
 from academic_backend.application.admin.teaching_service import TeachingAdminService
+from academic_backend.application.class_assignment.service import (
+    ClassCourseAssignmentService,
+)
+from academic_backend.application.classroom.service import ClassroomReservationService
 from academic_backend.application.reporting.service import ReportingService
 from academic_backend.interfaces.dto.academic import (
     GradeChangeDTO,
@@ -16,6 +20,17 @@ from academic_backend.interfaces.dto.academic import (
     OfferingGradeActionRequest,
 )
 from academic_backend.interfaces.dto.common import OperationResult, PageResult
+from academic_backend.interfaces.dto.class_assignment import (
+    ClassCourseAssignmentDTO,
+    ClassCourseAssignmentQueryRequest,
+    ClassCourseAssignmentRequest,
+    ClassCourseAssignmentResultDTO,
+)
+from academic_backend.interfaces.dto.classroom_reservation import (
+    ClassroomReservationDTO,
+    ClassroomReservationQueryRequest,
+    ClassroomReservationReviewRequest,
+)
 from academic_backend.interfaces.dto.data_transfer import (
     CsvArchiveImportRequest,
     CsvArchiveImportResultDTO,
@@ -130,6 +145,8 @@ class AdminFacade:
         reporting_service: ReportingService,
         csv_service: CsvTransferService,
         csv_archive_service: CsvArchiveImportService,
+        classroom_reservation_service: ClassroomReservationService,
+        class_assignment_service: ClassCourseAssignmentService,
     ) -> None:
         self._service = service
         self._organization = organization_service
@@ -138,6 +155,8 @@ class AdminFacade:
         self._reporting = reporting_service
         self._csv = csv_service
         self._csv_archive = csv_archive_service
+        self._classroom_reservations = classroom_reservation_service
+        self._class_assignments = class_assignment_service
 
     # ---------------------------------------------------------------- persons
     def create_person(self, token: str, request: CreatePersonRequest) -> OperationResult:
@@ -450,3 +469,24 @@ class AdminFacade:
         self, token: str, request: CsvArchiveImportRequest
     ) -> CsvArchiveImportResultDTO:
         return self._csv_archive.import_csv_archive(token, request)
+
+    # --------------------------------------------------------- 教室 / 行政班
+    def list_classroom_reservations(
+        self, token: str, request: ClassroomReservationQueryRequest
+    ) -> PageResult[ClassroomReservationDTO]:
+        return self._classroom_reservations.list_reservations(token, request)
+
+    def review_classroom_reservation(
+        self, token: str, request: ClassroomReservationReviewRequest
+    ) -> OperationResult:
+        return self._classroom_reservations.review(token, request)
+
+    def assign_class_courses(
+        self, token: str, request: ClassCourseAssignmentRequest
+    ) -> ClassCourseAssignmentResultDTO:
+        return self._class_assignments.assign_class_courses(token, request)
+
+    def list_class_course_assignments(
+        self, token: str, request: ClassCourseAssignmentQueryRequest
+    ) -> PageResult[ClassCourseAssignmentDTO]:
+        return self._class_assignments.list_assignments(token, request)

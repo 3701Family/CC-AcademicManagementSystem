@@ -11,6 +11,7 @@ from dataclasses import replace
 from academic_backend.bootstrap import DatabaseInitializer
 from academic_backend.config.settings import AppConfig
 from academic_backend.infrastructure.db_adapter import WkgDbClient
+from academic_backend.infrastructure.db_adapter.schema import SCHEMA_VERSION
 from academic_backend.interfaces.errors import AppError
 from academic_wkgdb import EmbeddedWkgDb
 
@@ -96,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
             json.dumps(
                 {
                     "status": "initialized",
-                    "schema_version": 1,
+                    "schema_version": SCHEMA_VERSION,
                     "admin_account_id": admin_account_id,
                 },
                 ensure_ascii=False,

@@ -108,3 +108,27 @@ class Schedule:
     schedule_type: str | None
     created_at: datetime | None
     updated_at: datetime | None
+
+
+@dataclass(frozen=True)
+class ClassroomReservation:
+    reservation_id: int
+    classroom_id: int
+    semester_id: int
+    reservation_date: date
+    week_no: int
+    weekday: int
+    start_period: int
+    end_period: int
+    requested_seats: int
+    whole_room: bool
+    purpose: str
+    status: str
+    requested_by: int
+    requested_role: str
+    reviewed_by: int | None
+    reviewed_at: datetime | None
+    review_remark: str | None
+    cancel_reason: str | None
+    created_at: datetime | None
+    updated_at: datetime | None

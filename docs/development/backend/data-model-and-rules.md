@@ -1,9 +1,9 @@
 # 数据模型、状态机与业务规则
 
-> 表定义唯一来源：`academic_backend/infrastructure/db_adapter/schema.py`（`SCHEMA_VERSION = 1`）。
+> 表定义唯一来源：`academic_backend/infrastructure/db_adapter/schema.py`（`SCHEMA_VERSION = 2`）。
 > 纯规则唯一来源：`academic_backend/domain/*/rules.py`。本页是交接导读，若不一致以代码为准。
 
-## 1. 36 张表按域分组
+## 1. 38 张表按域分组
 
 | 域 | 表 | 用途 |
 | --- | --- | --- |
@@ -35,8 +35,10 @@
 | | `cleanup_batch` | 清理批次（目标表、条件、扫描/删除数、dry-run、原因、执行者） |
 | | `backup_record` | 冷备记录（路径、状态、checksum、文件数、备注、恢复时间） |
 | | `idempotency_record` | 幂等键、操作、请求哈希、首次结果 JSON |
+| 教室预约 | `classroom_reservation` | 教室、学期、日期/周次/节次、申请座位、是否整间、用途、状态、申请人/角色、审核人/备注、取消原因；`pending/approved` 占用容量 |
+| 行政班分配 | `class_course_assignment` | 行政班—教学班的一次性课程分配关系，`(class_id, offering_id)` 唯一；记录分配人和时间 |
 
-计数为 36（含 `schema_meta`）；没有任何业务硬删除入口；清理服务只接受 `config/dictionaries.py` 的 `CLEANUP_WHITELIST`。
+计数为 38（含 `schema_meta`）；没有任何业务硬删除入口；清理服务只接受 `config/dictionaries.py` 的 `CLEANUP_WHITELIST`。
 
 ## 2. 必须知道的关系与约束
 
@@ -49,6 +51,8 @@
 - **容量不变量**：`course_offering.enrolled_count` 有 `0 ≤ count ≤ capacity` 的 CHECK；选课用条件自增，退课自减；选课事务同时创建选课记录和草稿成绩。
 - **通用状态 CHECK**：数据库层对枚举（状态、星期、分数范围等）有 CHECK；应用层规则再给出用户可读错误；两层都不能绕过。
 - **审计与幂等**：审计和 `idempotency_record` 与业务写在同一 UoW；同名幂等键复用但请求不同会返回 `IDEMPOTENCY_CONFLICT`。
+- **教室预约约束**：节次/周次 1–20 / 1–30，`end_period ≥ start_period`，`requested_seats > 0`，`whole_room` 默认 false，状态限定 `pending/approved/rejected/cancelled`，申请人角色限定 `student/teacher/counselor`。容量上限（教室 `capacity`）和教学占用是跨表规则，由 application 在写事务中检查。
+- **行政班分配约束**：`UNIQUE(class_id, offering_id)` 防止同一行政班对同一教学班重复分配；学生自动选课仍写入原有 `enrollment`/`grade`/`enrollment_status_change`，课程容量不变量仍由 `course_offering.enrolled_count` 的 CHECK 与条件增量守住。
 
 ## 3. 状态机
 
@@ -112,6 +116,7 @@ draft ──→ submitted ──→ locked ──→ published
 | 导出任务 `export_task.status` | `pending / running / completed / failed / cancelled` | 清理只允许终态 |
 | 清理批次 `cleanup_batch.status` | `completed / failed` | 清理目标有白名单 |
 | 备份 `backup_record.status` | `available / restored / failed` | 冷备需停内嵌 WKGDB |
+| 教室预约 `classroom_reservation.status` | `pending→approved/rejected`；`pending/approved→cancelled` | 只有待审可审；`rejected/cancelled` 无后续转换；新增排课冲突时系统可把 `pending/approved` 自动置为 `cancelled` |
 
 ## 4. 选课可见性与成功条件（最容易踩坑）
 
@@ -124,7 +129,8 @@ draft ──→ submitted ──→ locked ──→ published
 5. **先修**：需要先修课程已通过且 `final_score ≥ prerequisite.min_score`（默认 60）。
 6. **容量**：`enrolled_count < capacity`；满了会被拒绝。
 7. **已选/已完成**：同一学生—教学班已有 `enrolled` 是幂等 unchanged；`completed` 不能再选；`dropped` 可以重新选。
-8. **成绩门槛**：先修判断看已发布、已通过的成绩（查询 `list_passed_course_scores`）。
+8. **时间冲突**：`student.enroll` 还检查新教学班每一条排课与本人当前 `enrolled` 课程排课是否同星期、节次区间重叠且周次重叠；有则 `ConflictError`。`completed` 和 `dropped` 的选课不参与冲突；管理员行政班强制分配不检查此项。
+9. **成绩门槛**：先修判断看已发布、已通过的成绩（查询 `list_passed_course_scores`）。
 
 > `available_courses` 的列表筛选并没有调用 `is_selection_open`；所以可能会看到“列表有但提交被拒”的窗口外情况。默认查询取当前学期，通常会掩盖这一点；排障时不要只看列表。
 
@@ -136,6 +142,7 @@ draft ──→ submitted ──→ locked ──→ published
 - 同一**教师**（主讲/聘任）在同一时间重叠 → 冲突；
 - 节次新区间与已有区间重叠的判定是 `startA ≤ endB and startB ≤ endA`，周次同理；
 - 学期隔离由开课所属 semester 决定（不同学期不比较）。
+- 新增排课成功后，同一事务自动取消该教室、该学期、同一星期/周次/节次重叠的 `pending/approved` 教室预约（教学任务优先），并写审计；新排课不检查/不避让已有预约。
 
 ## 5. 成绩、绩点、预警口径
 
@@ -191,7 +198,7 @@ draft ──→ submitted ──→ locked ──→ published
 
 ## 7. 数据模型维护规则
 
-1. 改表结构：先改 `schema.py`，同时更新 `schema_meta` 的版本策略/迁移说明；不要只改运行库。当前没有自动增量迁移框架，升级已有数据库前先备份并核对新 SQL。
+1. 改表结构：先改 `schema.py`，同时更新 `schema_meta` 的版本策略/迁移说明；不要只改运行库。当前没有通用自动增量迁移框架；schema 1→2 是一次受控升级（只新增 `class_course_assignment`、`classroom_reservation` 两张独立表，由 `initialize()` 的 `CREATE TABLE IF NOT EXISTS` 补建后更新 `schema.version`），升级已有数据库前仍先备份并核对新 SQL。以后若改旧表字段，需要单独迁移脚本，不能照搬“只建新表”的做法。
 2. 新表若需要清理：只能明确加入白名单与状态过滤，并在 `RetentionService` 中有测试；默认不删核心数据。
 3. 新字段/枚举：同步 domain entities、DTO、repository 映射、schema CHECK、测试与 [api-reference.md](../../api-reference.md)。
 4. 禁止在应用代码里硬编码表名/列名拼 SQL：统一走 repository/query service 的参数化查询。

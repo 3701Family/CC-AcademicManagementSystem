@@ -20,9 +20,11 @@ python -m unittest discover -s academic_http/tests -p "test_*.py" -v
 python -m unittest discover -s academic_backend/tests/domain -p "test_*.py" -v
 ```
 
-当前静态统计：**后端测试方法 105 个，HTTP 网关测试方法 35 个**。不同环境会按下面的条件跳过部分用例，因此“运行了多少”可能少于 105。
+当前静态统计：**后端测试方法 127 个，HTTP 网关测试方法 35 个**。不同环境会按下面的条件跳过部分用例，因此“运行了多少”可能少于 127。
 
 2026-12-24 的 CSV ZIP 批量导入变更验证：在隔离的内嵌 WKGDB 上，后端完整套件 **105 个测试通过**；HTTP 网关完整套件 **35 个测试通过**。其中新增 ZIP 解析单测 11 个、真实数据库集成测试 6 个、HTTP/base64 相关测试 3 个；没有使用开发机上的演示数据库。
+
+同日的 AI 总结、教室预约、行政班课程分配变更验证：在隔离的内嵌 WKGDB（空数据目录、独立空闲端口）上，后端完整套件 **127 个测试通过**；HTTP 网关完整套件 **35 个测试通过**。新增 AI 客户端单测 5 个、AI 三角色集成测试 5 个、教室预约集成测试 4 个、行政班课程分配集成测试 6 个、教室预约领域规则单测 2 个；均未使用开发机演示数据库，临时目录已清理。
 
 ## 2. 环境开关与隔离要求
 
@@ -69,6 +71,7 @@ $env:ACADEMIC_AUTO_START_DATABASE = "false"
 | `tests/test_db_adapter.py` | WKGDB HTTP 适配器/协议错误翻译等 |
 | `tests/test_backup.py` | 备份服务目录/校验相关基础逻辑 |
 | `tests/test_csv_archive.py` | ZIP 解包规划：依赖排序、大小写/单数别名、子目录、忽略元数据、未知/重复数据集、路径穿越、大小/条目上限（不依赖数据库） |
+| `tests/test_ai_client.py` | OpenAI Chat Completions 兼容请求形状、URL/鉴权、超时/HTTP/非法响应映射、AI 配置解析和密钥脱敏（本地假 HTTP 服务，不依赖数据库） |
 | `tests/domain/test_academic_rules.py` | 加权、绩点、选课/成绩状态机、先修、评价 |
 | `tests/domain/test_teaching_rules.py` | 学期/开课状态、日期窗口、权重、排课冲突 |
 | `tests/domain/test_identity_rules.py` | 用户名/口令/角色、账号可登录、申请审核 |
@@ -84,6 +87,9 @@ $env:ACADEMIC_AUTO_START_DATABASE = "false"
 | `tests/integration/test_embedded_database.py` | 内嵌 WKGDB 自动启动/停止 |
 | `tests/integration/test_csv_transfer.py` | 15 个 CSV 数据集导入导出、模板、重复模式、权限 |
 | `tests/integration/test_csv_archive.py` | 全部 15 个数据集打包 ZIP 后合并导入、逐文件汇总、重复模式、坏文件继续、非管理员/坏模式拒绝 |
+| `tests/integration/test_ai_summary.py` | 学生/教师/辅导员 AI 总结的数据范围、上下文脱敏、审计、管理员纯角色不能冒用 |
+| `tests/integration/test_classroom_reservation.py` | 按座位与整间申请、待审/已批占用座位、容量冲突、审核/取消及权限、教学排课优先与新增排课自动取消预约 |
+| `tests/integration/test_class_course_assignment.py` | 按行政班全员自动选课、多教学班、已有选课/已退课、容量整体回滚、管理员权限、学生自选课时间冲突 |
 | `academic_http/tests/test_codec.py`、`test_router.py`、`test_server.py` | HTTP 网关编解码、路由、认证、body 限制、CSV 文件接口、CORS |
 
 ## 4. 已验证的主路径（后端验收脚本）
@@ -149,7 +155,7 @@ $env:ACADEMIC_AUTO_START_DATABASE = "false"
 ## 6. 尚未自动化/需要注意的覆盖边界
 
 - 当前没有 CI 配置文件；自动测试是本地命令，真实 WKGDB 集成默认跳过。交接后建议在专用测试机/隔离库上加 CI 或定时验证。
-- 这里的 105 + 35 个测试只覆盖后端和 HTTP 网关；其他层的验证不在本手册范围内。
+- 这里的 127 + 35 个测试只覆盖后端和 HTTP 网关；其他层的验证不在本手册范围内。
 - 主流程已手工走通，但不要将这次演示用数据库当作可重复测试 fixture；测试 fixture 应自行建库/清理。
 - 并发性能、跨进程访问和多实例共享会话不是当前自动测试重点；设计上当前是单进程模块化单体，会话在进程内存。
 - 长周期留存清理、真实生产规模的报表准确性需要上线前用备份副本另做数据验收；代码层已有单测/集成覆盖的规则以测试文件为准。

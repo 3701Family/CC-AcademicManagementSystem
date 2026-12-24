@@ -264,6 +264,15 @@ class OrganizationRepository(BaseRepository):
         row = self._query_one("SELECT * FROM student WHERE student_no = $1", (student_no,))
         return self._student(row) if row else None
 
+    def list_active_students_by_class(self, class_id: int) -> list[Student]:
+        rows = self._query(
+            "SELECT * FROM student WHERE current_class_id = $1 "
+            "AND status = 'active' AND study_status = 'active' "
+            "ORDER BY student_id",
+            (class_id,),
+        )
+        return [self._student(row) for row in rows]
+
     def get_student_row(self, student_id: int) -> dict[str, Any] | None:
         return self._query_one(f"{_STUDENT_SELECT} WHERE s.student_id = $1", (student_id,))
 

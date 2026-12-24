@@ -10,6 +10,7 @@ from academic_backend.domain.rules import RuleResult
 SEMESTER_STATUSES = ("planned", "active", "closed", "archived")
 OFFERING_STATUSES = ("draft", "open", "closed", "finished", "cancelled")
 TEACHING_ROLES = ("lecturer", "assistant", "coordinator")
+CLASSROOM_RESERVATION_STATUSES = ("pending", "approved", "rejected", "cancelled")
 
 _SEMESTER_TRANSITIONS = {
     "planned": {"planned", "active"},
@@ -159,4 +160,43 @@ def schedules_conflict(
     weeks_overlap = start_week_a <= end_week_b and start_week_b <= end_week_a
     if periods_overlap and weeks_overlap:
         return RuleResult.fail("排课时间冲突")
+    return RuleResult.ok()
+
+
+def validate_classroom_reservation(
+    *,
+    weekday: int,
+    week_no: int,
+    start_period: int,
+    end_period: int,
+    requested_seats: int,
+    capacity: int,
+) -> RuleResult:
+    """教室预约的基础字段校验；教学占用/容量占用由应用服务检查。"""
+
+    schedule_check = validate_schedule(
+        weekday=weekday,
+        start_period=start_period,
+        end_period=end_period,
+        start_week=week_no,
+        end_week=week_no,
+    )
+    if not schedule_check.allowed:
+        return schedule_check
+    if requested_seats < 1 or requested_seats > capacity:
+        return RuleResult.fail("预约座位数必须在 1 与教室容量之间")
+    return RuleResult.ok()
+
+
+def can_review_classroom_reservation(current: str, target: str) -> RuleResult:
+    if current != "pending":
+        return RuleResult.fail("只有待审核的教室预约可以审核")
+    if target not in {"approved", "rejected"}:
+        return RuleResult.fail("审核结果只能是 approved 或 rejected")
+    return RuleResult.ok()
+
+
+def can_cancel_classroom_reservation(status: str) -> RuleResult:
+    if status not in {"pending", "approved"}:
+        return RuleResult.fail("只有待审核或已批准的教室预约可以取消")
     return RuleResult.ok()

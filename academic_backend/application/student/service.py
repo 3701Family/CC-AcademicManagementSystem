@@ -285,6 +285,27 @@ class StudentService:
                 if not transition.allowed:
                     raise BusinessRuleError(transition.reason)
 
+            # 自选课按星期的节次/周次检查与当前在选课程的冲突；同类替代课程
+            # 通常排在同一时段，因此无需再做额外的“同类互斥”规则。
+            for schedule in teaching_repo.list_schedule_rows(offering.offering_id):
+                conflicts = academic_repo.list_student_schedule_conflicts(
+                    student.student_id,
+                    semester_id=offering.semester_id,
+                    weekday=int(schedule["weekday"]),
+                    start_period=int(schedule["start_period"]),
+                    end_period=int(schedule["end_period"]),
+                    start_week=int(schedule["start_week"]),
+                    end_week=int(schedule["end_week"]),
+                )
+                if conflicts:
+                    raise ConflictError(
+                        "与已选课程上课时间冲突",
+                        {
+                            "offering_id": offering.offering_id,
+                            "conflicts": conflicts,
+                        },
+                    )
+
             requirements = [
                 (
                     int(item["prerequisite_course_id"]),

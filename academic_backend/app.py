@@ -8,7 +8,12 @@ from academic_backend.application.admin.csv_service import CsvTransferService
 from academic_backend.application.admin.organization_service import OrganizationAdminService
 from academic_backend.application.admin.service import AdminService
 from academic_backend.application.admin.teaching_service import TeachingAdminService
+from academic_backend.application.ai.service import AiSummaryService
 from academic_backend.application.auth.service import AuthService
+from academic_backend.application.class_assignment.service import (
+    ClassCourseAssignmentService,
+)
+from academic_backend.application.classroom.service import ClassroomReservationService
 from academic_backend.application.counselor.service import CounselorService
 from academic_backend.application.reporting.service import ReportingService
 from academic_backend.application.reporting.thresholds import RuleThresholdProvider
@@ -115,6 +120,25 @@ class AcademicBackend:
             self._audit,
             self._uow,
         )
+        self._ai_summary_service = AiSummaryService(
+            self._uow,
+            self._auth_service,
+            self._audit,
+            self.config,
+            self._thresholds,
+        )
+        self._classroom_reservation_service = ClassroomReservationService(
+            self._uow,
+            self._auth_service,
+            self._audit,
+            self.config,
+        )
+        self._class_assignment_service = ClassCourseAssignmentService(
+            self._uow,
+            self._auth_service,
+            self._audit,
+            self.config,
+        )
         self.auth = AuthFacade(self._auth_service)
         self.admin = AdminFacade(
             self._admin_service,
@@ -124,10 +148,24 @@ class AcademicBackend:
             self._reporting_service,
             self._csv_service,
             self._csv_archive_service,
+            self._classroom_reservation_service,
+            self._class_assignment_service,
         )
-        self.student = StudentFacade(self._student_service)
-        self.teacher = TeacherFacade(self._teacher_service)
-        self.counselor = CounselorFacade(self._counselor_service)
+        self.student = StudentFacade(
+            self._student_service,
+            self._ai_summary_service,
+            self._classroom_reservation_service,
+        )
+        self.teacher = TeacherFacade(
+            self._teacher_service,
+            self._ai_summary_service,
+            self._classroom_reservation_service,
+        )
+        self.counselor = CounselorFacade(
+            self._counselor_service,
+            self._ai_summary_service,
+            self._classroom_reservation_service,
+        )
         self.reporting = ReportingFacade(self._reporting_service)
         self.system = SystemFacade(self._system_service)
 
