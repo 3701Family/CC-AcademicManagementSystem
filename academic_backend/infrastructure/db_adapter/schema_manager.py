@@ -148,8 +148,9 @@ class SchemaManager:
                 ("schema.version", str(SCHEMA_VERSION)),
             )
         elif str(row["meta_value"]) != str(SCHEMA_VERSION):
-            # schema 1/2 → 3 的 DDL 补表、teacher 迁移已在 initialize 中完成。
-            if str(row["meta_value"]) in {"1", "2"} and SCHEMA_VERSION == 3:
+            # schema 1/2 → 3 的 DDL 补表、teacher 迁移已在 initialize 中完成；
+            # schema 3 → 4 只补建 ai_service_config 表，同样由 DDL 幂等完成。
+            if str(row["meta_value"]) in {"1", "2", "3"} and SCHEMA_VERSION == 4:
                 uow.execute(
                     "UPDATE schema_meta SET meta_value = $1, updated_at = CURRENT_TIMESTAMP "
                     "WHERE meta_key = $2",

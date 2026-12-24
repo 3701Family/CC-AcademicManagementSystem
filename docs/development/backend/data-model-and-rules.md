@@ -1,9 +1,9 @@
 # 数据模型、状态机与业务规则
 
-> 表定义唯一来源：`academic_backend/infrastructure/db_adapter/schema.py`（`SCHEMA_VERSION = 3`）。
+> 表定义唯一来源：`academic_backend/infrastructure/db_adapter/schema.py`（`SCHEMA_VERSION = 4`）。
 > 纯规则唯一来源：`academic_backend/domain/*/rules.py`。本页是交接导读，若不一致以代码为准。
 
-## 1. 38 张表按域分组
+## 1. 39 张表按域分组
 
 | 域 | 表 | 用途 |
 | --- | --- | --- |
@@ -35,10 +35,11 @@
 | | `cleanup_batch` | 清理批次（目标表、条件、扫描/删除数、dry-run、原因、执行者） |
 | | `backup_record` | 冷备记录（路径、状态、checksum、文件数、备注、恢复时间） |
 | | `idempotency_record` | 幂等键、操作、请求哈希、首次结果 JSON |
+| AI 服务 | `ai_service_config` | 单行配置（`config_id=1`）：启用开关、Base URL、API Key、模型、超时、最大输出 Token、温度、更新人/时间；读取优先级高于启动环境变量 |
 | 教室预约 | `classroom_reservation` | 教室、学期、日期/周次/节次、申请座位、是否整间、用途、状态、申请人/角色、审核人/备注、取消原因；`pending/approved` 占用容量 |
 | 行政班分配 | `class_course_assignment` | 行政班—教学班的一次性课程分配关系，`(class_id, offering_id)` 唯一；记录分配人和时间 |
 
-计数为 38（含 `schema_meta`）；没有任何业务硬删除入口；清理服务只接受 `config/dictionaries.py` 的 `CLEANUP_WHITELIST`。
+计数为 39（含 `schema_meta`）；没有任何业务硬删除入口；清理服务只接受 `config/dictionaries.py` 的 `CLEANUP_WHITELIST`。
 
 ## 2. 必须知道的关系与约束
 
@@ -52,6 +53,7 @@
 - **容量不变量**：`course_offering.enrolled_count` 有 `0 ≤ count ≤ capacity` 的 CHECK；选课用条件自增，退课自减；选课事务同时创建选课记录和草稿成绩。
 - **通用状态 CHECK**：数据库层对枚举（状态、星期、分数范围等）有 CHECK；应用层规则再给出用户可读错误；两层都不能绕过。
 - **审计与幂等**：审计和 `idempotency_record` 与业务写在同一 UoW；同名幂等键复用但请求不同会返回 `IDEMPOTENCY_CONFLICT`。
+- **AI 服务配置**：`ai_service_config` 只有 `config_id=1` 一行，`api_key` 可为空；所有 AI 总结请求由 `resolve_ai_config` 先读此表，有记录则覆盖启动时 `ACADEMIC_AI_*` 环境配置，无记录时才回退环境/default。密钥只写不读：`AiServiceConfigDTO` 仅返回 `api_key_configured`，不返回密钥。`system.set_ai_config` 保存后立即生效；`system.test_ai_config` 使用已保存配置发送无业务数据的连接测试并写审计。
 - **教室预约约束**：节次/周次 1–20 / 1–30，`end_period ≥ start_period`，`requested_seats > 0`，`whole_room` 默认 false，状态限定 `pending/approved/rejected/cancelled`，申请人角色限定 `student/teacher/counselor`。容量上限（教室 `capacity`）和教学占用是跨表规则，由 application 在写事务中检查。
 - **行政班分配约束**：`UNIQUE(class_id, offering_id)` 防止同一行政班对同一教学班重复分配；学生自动选课仍写入原有 `enrollment`/`grade`/`enrollment_status_change`，课程容量不变量仍由 `course_offering.enrolled_count` 的 CHECK 与条件增量守住。
 
@@ -205,7 +207,7 @@ draft ──→ submitted ──→ locked ──→ published
 
 ## 7. 数据模型维护规则
 
-1. 改表结构：先改 `schema.py`，同时更新 `schema_meta` 的版本策略/迁移说明；不要只改运行库。当前没有通用自动增量迁移框架；现有受控升级是 `initialize()` 中内置到 schema 3 的路径：schema 1→2 仅补建 `class_course_assignment`、`classroom_reservation` 两张独立表（`CREATE TABLE IF NOT EXISTS`）；schema 2→3 把 `teacher.department` 重命名为 `legacy_department`，新增普通列 `college_id` 后用独立 `ADD CONSTRAINT fk_teacher_college FOREIGN KEY ...` 建真实外键，按学院名称/编码回填，再创建教师学院索引，最后更新 `schema.version`。WKGDB 的 `ALTER TABLE ADD COLUMN` 不支持内联 `REFERENCES`，所以必须分两步。升级已有数据库前仍先备份并核对新 SQL；以后若改旧表字段，需要单独迁移路径，不能照搬“只建新表”的做法。
+1. 改表结构：先改 `schema.py`，同时更新 `schema_meta` 的版本策略/迁移说明；不要只改运行库。当前没有通用自动增量迁移框架；现有受控升级是 `initialize()` 中内置到 schema 4 的路径：schema 1→2 仅补建 `class_course_assignment`、`classroom_reservation` 两张独立表（`CREATE TABLE IF NOT EXISTS`）；schema 2→3 把 `teacher.department` 重命名为 `legacy_department`，新增普通列 `college_id` 后用独立 `ADD CONSTRAINT fk_teacher_college FOREIGN KEY ...` 建真实外键，按学院名称/编码回填，再创建教师学院索引，最后更新 `schema.version`。WKGDB 的 `ALTER TABLE ADD COLUMN` 不支持内联 `REFERENCES`，所以必须分两步。schema 3→4 只新增 `ai_service_config` 表，由 `CREATE TABLE IF NOT EXISTS` 幂等补建。升级已有数据库前仍先备份并核对新 SQL；以后若改旧表字段，需要单独迁移路径，不能照搬“只建新表”的做法。
 2. 新表若需要清理：只能明确加入白名单与状态过滤，并在 `RetentionService` 中有测试；默认不删核心数据。
 3. 新字段/枚举：同步 domain entities、DTO、repository 映射、schema CHECK、测试与 [api-reference.md](../../api-reference.md)。
 4. 禁止在应用代码里硬编码表名/列名拼 SQL：统一走 repository/query service 的参数化查询。

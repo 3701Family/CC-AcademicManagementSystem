@@ -181,6 +181,7 @@ CSV 数据集与列定义见 [csv-import-export.md](csv-import-export.md)。
 
 | HTTP 路由 | Python 调用 | 请求体参数 |
 | --- | --- | --- |
+| `POST /api/system/get_ai_config` | `system.get_ai_config(token)` | 无 |
 | `POST /api/system/health` | `system.health(token)` | 无 |
 | `POST /api/system/list_backups` | `system.list_backups(token)` | 无 |
 | `POST /api/system/list_cleanup_batches` | `system.list_cleanup_batches(token, request: CleanupBatchQueryRequest)` | `request: CleanupBatchQueryRequest` |
@@ -190,8 +191,10 @@ CSV 数据集与列定义见 [csv-import-export.md](csv-import-export.md)。
 | `POST /api/system/recovery_state` | `system.recovery_state(token)` | 无 |
 | `POST /api/system/restore_backup` | `system.restore_backup(token, request: RestoreRequest)` | `request: RestoreRequest` |
 | `POST /api/system/run_cleanup` | `system.run_cleanup(token, request: CleanupRequest)` | `request: CleanupRequest` |
+| `POST /api/system/set_ai_config` | `system.set_ai_config(token, request: SetAiServiceConfigRequest)` | `request: SetAiServiceConfigRequest` |
 | `POST /api/system/set_config` | `system.set_config(token, request: SetConfigRequest)` | `request: SetConfigRequest` |
 | `POST /api/system/set_threshold` | `system.set_threshold(token, request: SetThresholdRequest)` | `request: SetThresholdRequest` |
+| `POST /api/system/test_ai_config` | `system.test_ai_config(token)` | 无 |
 | `POST /api/system/trigger_backup` | `system.trigger_backup(token, request: BackupRequest)` | `request: BackupRequest` |
 | `POST /api/system/verify_backup` | `system.verify_backup(token, request: VerifyBackupRequest)` | `request: VerifyBackupRequest` |
 
@@ -205,7 +208,7 @@ CSV 数据集与列定义见 [csv-import-export.md](csv-import-export.md)。
 | `admin` | 84 |
 | `counselor` | 11 |
 | `reporting` | 7 |
-| `system` | 13 |
+| `system` | 16 |
 
 辅助接口：
 

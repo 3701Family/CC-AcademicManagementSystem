@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import math
 from decimal import Decimal, InvalidOperation
+from urllib.parse import urlparse
 
+from academic_backend.application.ai.runtime_config import resolve_ai_config
 from academic_backend.application.auth.service import AuthService
 from academic_backend.application.reporting.thresholds import RuleThresholdProvider
 from academic_backend.config.settings import AppConfig
 from academic_backend.infrastructure.audit import AuditService
 from academic_backend.infrastructure.backup import BackupService
+from academic_backend.infrastructure.ai.openai_compatible import OpenAICompatibleChatClient
 from academic_backend.infrastructure.db_adapter.client import DbHealth, WkgDbClient
 from academic_backend.infrastructure.db_adapter.schema import SCHEMA_VERSION
 from academic_backend.infrastructure.db_adapter.schema_manager import SchemaManager
@@ -23,6 +27,11 @@ from academic_backend.infrastructure.security.rbac import (
 from academic_backend.infrastructure.security.session import AuthSessionStore
 from academic_backend.infrastructure.unit_of_work import UnitOfWorkFactory
 from academic_backend.interfaces.dto.common import OperationResult, PageRequest, PageResult
+from academic_backend.interfaces.dto.ai_settings import (
+    AiConnectionTestDTO,
+    AiServiceConfigDTO,
+    SetAiServiceConfigRequest,
+)
 from academic_backend.interfaces.dto.system import (
     BackupInfoDTO,
     BackupRequest,
@@ -165,6 +174,130 @@ class SystemService:
             status="updated",
             audit_id=audit_id,
             data={"value_type": value_type},
+        )
+
+    # --------------------------------------------------------------- AI config
+    def get_ai_config(self, token: str) -> AiServiceConfigDTO:
+        self._online(token, PermissionCode.CONFIG_MANAGE)
+        with self._uow.read() as uow:
+            resolved = resolve_ai_config(uow, self._config)
+        cfg = resolved.config
+        return AiServiceConfigDTO(
+            enabled=cfg.ai_enabled,
+            base_url=cfg.ai_base_url,
+            model=cfg.ai_model,
+            timeout_seconds=cfg.ai_timeout_seconds,
+            max_output_tokens=cfg.ai_max_output_tokens,
+            temperature=cfg.ai_temperature,
+            api_key_configured=resolved.api_key_configured,
+            source=resolved.source,
+            updated_by=resolved.updated_by,
+            updated_at=resolved.updated_at,
+        )
+
+    def set_ai_config(
+        self, token: str, request: SetAiServiceConfigRequest
+    ) -> OperationResult:
+        principal = self._online(token, PermissionCode.CONFIG_MANAGE)
+        base_url = request.base_url.strip().rstrip("/")
+        model = request.model.strip()
+        parsed = urlparse(base_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValidationError("服务地址 Base URL 必须是 http(s)://host[:port][/path] 形式")
+        if not model:
+            raise ValidationError("模型名称不能为空")
+        if not math.isfinite(request.timeout_seconds) or request.timeout_seconds <= 0:
+            raise ValidationError("超时时间必须大于 0 秒")
+        if request.max_output_tokens < 0:
+            raise ValidationError("最大输出 Token 不能为负数；0 表示不发送该参数")
+        if (
+            not math.isfinite(request.temperature)
+            or request.temperature < 0
+            or request.temperature > 2
+        ):
+            raise ValidationError("温度必须在 0 到 2 之间")
+        supplied_key = (request.api_key or "").strip()
+        if request.clear_api_key and supplied_key:
+            raise ValidationError("不能同时填写新的 API Key 并勾选清除已保存密钥")
+        with self._uow.write() as uow:
+            repo = SystemRepository(uow)
+            existing = repo.get_ai_config()
+            if request.clear_api_key:
+                api_key = ""
+            elif supplied_key:
+                api_key = supplied_key
+            elif existing is not None:
+                api_key = str(existing.get("api_key") or "")
+            else:
+                api_key = self._config.ai_api_key
+            repo.save_ai_config(
+                enabled=bool(request.enabled),
+                base_url=base_url,
+                api_key=api_key or None,
+                model=model,
+                timeout_seconds=Decimal(str(request.timeout_seconds)),
+                max_output_tokens=request.max_output_tokens,
+                temperature=Decimal(str(request.temperature)),
+                updated_by=principal.account_id,
+            )
+            audit_id = self._audit.record(
+                uow,
+                action="system.ai_config.set",
+                actor=principal,
+                target_type="ai_service_config",
+                target_id=1,
+                detail={
+                    "enabled": bool(request.enabled),
+                    "base_url": base_url,
+                    "model": model,
+                    "credential_configured": bool(api_key),
+                    "credential_changed": bool(supplied_key or request.clear_api_key),
+                },
+            )
+        return OperationResult(
+            operation="system.ai_config.set",
+            resource_type="ai_service_config",
+            resource_id=1,
+            status="updated",
+            audit_id=audit_id,
+            message="AI 服务配置已保存，立即生效，无需重启",
+            data={
+                "enabled": bool(request.enabled),
+                "api_key_configured": bool(api_key),
+                "model": model,
+            },
+        )
+
+    def test_ai_config(self, token: str) -> AiConnectionTestDTO:
+        principal = self._online(token, PermissionCode.CONFIG_MANAGE)
+        with self._uow.read() as uow:
+            resolved = resolve_ai_config(uow, self._config)
+        cfg = resolved.config
+        if not cfg.ai_enabled:
+            raise ValidationError("AI 服务尚未启用，请先保存启用配置")
+        completion = OpenAICompatibleChatClient(cfg).complete(
+            [
+                {
+                    "role": "system",
+                    "content": "你是连接测试助手，请只回复：连接正常",
+                },
+                {"role": "user", "content": "请回复连接正常"},
+            ]
+        )
+        with self._uow.write() as uow:
+            audit_id = self._audit.record(
+                uow,
+                action="system.ai_config.test",
+                actor=principal,
+                target_type="ai_service_config",
+                target_id=1,
+                detail={"model": completion.model, "ok": True},
+            )
+        return AiConnectionTestDTO(
+            ok=True,
+            message=completion.content[:500],
+            model=completion.model,
+            audit_id=audit_id,
         )
 
     @staticmethod

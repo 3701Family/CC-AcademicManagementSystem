@@ -12,6 +12,7 @@ from typing import Any
 
 from academic_backend.application.auth.service import AuthService
 from academic_backend.application.reporting.thresholds import RuleThresholdProvider
+from academic_backend.application.ai.runtime_config import resolve_ai_config
 from academic_backend.config.settings import AppConfig
 from academic_backend.infrastructure.ai import (
     ChatCompletionClient,
@@ -110,7 +111,8 @@ class AiSummaryService:
         self._audit = audit_service
         self._config = config
         self._thresholds = threshold_provider
-        self._chat = chat_client or OpenAICompatibleChatClient(config)
+        # None 表示按每次请求从应用内配置/环境变量解析模型客户端；测试可注入假客户端。
+        self._chat = chat_client
 
     def _authorize(self, token: str, audience: str) -> AuthPrincipal:
         permission = _AUDIENCE_PERMISSIONS[audience]
@@ -122,11 +124,18 @@ class AiSummaryService:
         Authorizer.require(principal, permission)
         return principal
 
-    def _ensure_enabled(self) -> None:
-        if not self._config.ai_enabled:
+    def _runtime_config(self) -> AppConfig:
+        """每次调用读取最新的应用内 AI 配置，保存后无需重启即生效。"""
+
+        with self._uow.read() as uow:
+            return resolve_ai_config(uow, self._config).config
+
+    @staticmethod
+    def _ensure_enabled(config: AppConfig) -> None:
+        if not config.ai_enabled:
             raise ServiceUnavailableError(
                 "AI 总结功能未启用",
-                {"hint": "设置 ACADEMIC_AI_ENABLED=true 并配置 ACADEMIC_AI_BASE_URL / MODEL"},
+                {"hint": "请管理员进入“系统运维 → AI 服务配置”启用并保存配置"},
             )
 
     @staticmethod
@@ -168,8 +177,8 @@ class AiSummaryService:
         title: str,
         context: dict[str, Any],
         focus: str | None,
+        runtime_config: AppConfig,
     ) -> AiSummaryDTO:
-        self._ensure_enabled()
         user_sections = [f"报告类型：{report_type}"]
         if focus:
             user_sections.append(f"用户关注点：{focus}")
@@ -182,7 +191,8 @@ class AiSummaryService:
             {"role": "system", "content": _SYSTEM_PROMPTS[audience]},
             {"role": "user", "content": "\n\n".join(user_sections)},
         ]
-        completion = self._chat.complete(messages)
+        client = self._chat or OpenAICompatibleChatClient(runtime_config)
+        completion = client.complete(messages)
         with self._uow.write() as uow:
             audit_id = self._audit.record(
                 uow,
@@ -216,7 +226,8 @@ class AiSummaryService:
     ) -> AiSummaryDTO:
         principal = self._authorize(token, "student")
         focus = self._focus(request.focus)
-        self._ensure_enabled()
+        runtime_config = self._runtime_config()
+        self._ensure_enabled(runtime_config)
         with self._uow.read() as uow:
             profile = OrganizationQueryService(uow).get_student_profile_by_person(
                 principal.person_id
@@ -306,6 +317,7 @@ class AiSummaryService:
             title="学业情况 AI 总结",
             context=context,
             focus=focus,
+            runtime_config=runtime_config,
         )
 
     # --------------------------------------------------------------- teacher
@@ -314,7 +326,8 @@ class AiSummaryService:
     ) -> AiSummaryDTO:
         principal = self._authorize(token, "teacher")
         focus = self._focus(request.focus)
-        self._ensure_enabled()
+        runtime_config = self._runtime_config()
+        self._ensure_enabled(runtime_config)
         with self._uow.read() as uow:
             teacher = OrganizationRepository(uow).get_teacher_by_person(
                 principal.person_id
@@ -389,6 +402,7 @@ class AiSummaryService:
             title=f"{offering.course_name} · {offering.section_no} 班成绩 AI 总结",
             context=context,
             focus=focus,
+            runtime_config=runtime_config,
         )
 
     # -------------------------------------------------------------- counselor
@@ -397,7 +411,8 @@ class AiSummaryService:
     ) -> AiSummaryDTO:
         principal = self._authorize(token, "counselor")
         focus = self._focus(request.focus)
-        self._ensure_enabled()
+        runtime_config = self._runtime_config()
+        self._ensure_enabled(runtime_config)
         with self._uow.read() as uow:
             organization = OrganizationRepository(uow)
             counselor = organization.get_counselor_by_person(principal.person_id)
@@ -471,4 +486,5 @@ class AiSummaryService:
             title=f"{report.class_name} 班级学情 AI 总结",
             context=context,
             focus=focus,
+            runtime_config=runtime_config,
         )

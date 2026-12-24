@@ -26,9 +26,11 @@ python -m desktop.frontend_main --api-url http://127.0.0.1:8080   # 独立前端
 
 依赖与版本见根 `requirements.txt` 和根 README。主题/密度/窗口几何在后端传入的 `ConfigStore` 与 WebView storage 持久化；改了 Python 侧配置注入，要重启进程，不是刷新页面就能生效。
 
-### 启用 AI 总结（默认关闭）
+### 启用 AI 总结（管理员页面配置优先）
 
-AI 默认关闭，调用 `student/teacher/counselor.ai_summary` 会返回 503“AI 总结功能未启用”，前端表单会保留并显示该错误。要联调 AI，在**启动后端进程之前**给进程环境设置以下变量，再启动 `python -m desktop.main` 或 `python -m desktop.backend_main`（参数与模型说明见 [special-features.md](../../special-features.md)）：
+AI 默认关闭，调用 `student/teacher/counselor.ai_summary` 会返回 503“AI 总结功能未启用”，前端表单会保留并显示该错误。管理员在“系统运维 → AI 服务配置”（`system.ai-service`）页面填写 Base URL、模型、API Key 并勾选启用后保存，立即生效、无需重启；同一页可测试连接。该页面通过 `system.get_ai_config` / `set_ai_config` / `test_ai_config` 维护数据库 `ai_service_config`；密钥不回显、留空保持、可勾选清除。
+
+没有页面配置记录时的环境变量回退仍保留，便于自动化/首次预填。在**启动后端进程之前**给进程环境设置以下变量，再启动 `python -m desktop.main` 或 `python -m desktop.backend_main`（参数与模型说明见 [special-features.md](../../special-features.md)）：
 
 ```powershell
 $env:ACADEMIC_AI_ENABLED = "true"
@@ -38,7 +40,7 @@ $env:ACADEMIC_AI_MODEL = "your-model"
 python -m desktop.main
 ```
 
-v1.1.0 的 `desktop/backend_runtime.py` 已把 `ACADEMIC_AI_*` 透传进 `AppConfig`（之前一体化和独立后端的手工 AppConfig 漏了这些字段，导致设置了环境变量仍显示未启用）。改这些环境变量要重启进程；不要在页面代码里存/打印 API key。没有真实模型时，可用本地 OpenAI 兼容 mock 服务联调成功/失败/空返回路径。
+v1.1.0 的 `desktop/backend_runtime.py` 已把 `ACADEMIC_AI_*` 透传进 `AppConfig`（之前一体化和独立后端的手工 AppConfig 漏了这些字段，导致设置了环境变量仍显示未启用）。这些环境变量只在数据库还没有 AI 配置时生效；改它们要重启进程。一旦管理员在页面保存过配置，以数据库记录为准，保存即立即生效。不要在页面代码里存/打印 API key。没有真实模型时，可用本地 OpenAI 兼容 mock 服务联调成功/失败/空返回路径。
 
 ### 打包
 
@@ -332,7 +334,7 @@ python -m unittest discover -s academic_http/tests -p "test_*.py" -v
 - [ ] 空数据、无当前学期、无权限、网络不可用；筛选/分页恢复；分页超出时回到有效页。
 - [ ] 改动 `routes.js`/`page-loader.js`/`menu.js` 三者一致；`ctx.setQuery` 的 key 与筛选字段一致。
 - [ ] 改 CSV/导出时，桌面保存与浏览器下载都验证；中文逗号/引号/BOM/文件名正确；CSV 错误行号显示。
-- [ ] 改 AI 总结时，确认 `ACADEMIC_AI_ENABLED=false` 的 503 在表单里可见；开启（或 mock）时 summary 以纯文本/pre-wrap 显示，不走 HTML；三种角色入口都可用，管理员菜单不出现入口。
+- [ ] 改 AI 总结时，确认未启用（关闭配置或无配置且环境变量关闭）的 503 在表单里可见；管理员在“AI 服务配置”页保存启用后可立即调用（或 mock 时）summary 以纯文本/pre-wrap 显示，不走 HTML；三种角色入口都可用，管理员只有配置页、没有 AI 总结入口。
 - [ ] 改教室预约/行政班分配时，确认只有可用教室有申请按钮、整间/按座的 seat 值合法、弹窗内重试复用同一个幂等 key、审核后 reload、排课自动取消提示读取的是 `data.cancelled_reservations`；分配结果展示 assigned/existing。
 - [ ] 改 ZIP 导入时，确认逐文件状态（completed/completed_with_errors/failed）、failed 的 `result:null` 不崩、ignored_files 可见、整包 ValidationError 用 toast 显示、成功/失败都不会让数据库假装回滚。
 - [ ] 若改公共样式，至少检查浅/深主题、normal/compact 密度、1080px 以下侧栏、表格窄屏；尊重 `prefers-reduced-motion`。

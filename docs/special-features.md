@@ -1,14 +1,15 @@
 # AI 总结、教室预约与行政班课程分配
 
-> 本文只描述后端 Facade、规则与配置，不涉及前端页面。接口签名总表见 [api-reference.md](api-reference.md)；所有业务方法也可由 HTTP 网关通过 `POST /api/{facade}/{method}` 调用，传输约定见 [http-api.md](http-api.md)。
+> 本文描述后端 Facade、规则与配置，并标注管理员配置页面入口；接口签名总表见 [api-reference.md](api-reference.md)；所有业务方法也可由 HTTP 网关通过 `POST /api/{facade}/{method}` 调用，传输约定见 [http-api.md](http-api.md)。
 
-当前数据库字典为 **schema 3**。三项功能先新增两张独立表（schema 2）；后续修正把教师所属院系改为真实外键（schema 3）：
+当前数据库字典为 **schema 4**。三项功能先新增两张独立表（schema 2）；后续修正把教师所属院系改为真实外键（schema 3），并新增应用内 AI 服务配置表（schema 4）：
 
 - `classroom_reservation`：教室预约及审核状态。
 - `class_course_assignment`：行政班与教学班课程的分配关系。
 - `teacher.college_id → college(college_id)`：第二版修正新增的真实教师学院外键；旧 `department` 自由文本重命名为 `legacy_department` 只作迁移/兼容显示。
+- `ai_service_config`：单行管理员 AI 服务配置（启停、Base URL、API Key、模型、超时、Token、温度）；有记录时覆盖启动环境变量，保存后立即生效。
 
-`schema.py` 的 `CREATE TABLE IF NOT EXISTS` 会在既有数据库初始化时补建新表；`SchemaManager.initialize()` 把 schema 1/2 原地升级到 3：补建新表、按学院名称/编码回填教师 `college_id`，未匹配的旧文本保留且不强行填入错误学院。旧数据不删改。现有数据库升级前仍建议按交接手册先做冷备。
+`schema.py` 的 `CREATE TABLE IF NOT EXISTS` 会在既有数据库初始化时补建新表；`SchemaManager.initialize()` 把 schema 1/2/3 原地升级到 4：补建新表、按学院名称/编码回填教师 `college_id`，未匹配的旧文本保留且不强行填入错误学院。旧数据不删改。现有数据库升级前仍建议按交接手册先做冷备。
 
 ## 1. AI 学情/教学总结
 
@@ -31,7 +32,21 @@
 
 ### 1.2 模型服务配置
 
-按 OpenAI Chat Completions（CC）协议调用任意兼容服务商；不绑定具体厂商、不依赖第三方 Python SDK。
+**首选方式：管理员在应用页面内配置，无需改文件或环境变量。**
+
+1. 用管理员账号登录学业管理系统，在“系统运维 → AI 服务配置”打开设置页。
+2. 点“编辑配置”：填写 Base URL、模型、API Key，勾选“启用 AI 总结功能”，按需调整超时/最大输出 Token/温度，保存并立即生效（无需重启）。
+3. 返回此页点“测试连接”，系统只发送一条无业务数据的短消息验证服务是否可用。
+
+后端接口（`system` 门面，管理员 `system.config.manage` 权限）：
+
+- `get_ai_config(token)` → `AiServiceConfigDTO`：返回 enabled/base_url/model/timeout/max_output_tokens/temperature/source/updated_at 等；密钥只返回 `api_key_configured`，**不回显内容**。
+- `set_ai_config(token, SetAiServiceConfigRequest)`：保存到单行 `ai_service_config(config_id=1)`；`api_key` 留空表示保持原密钥，`clear_api_key=true` 清除密钥（不能同时给新密钥）。保存后 `AiSummaryService` 下次调用立即读取新值，不缓存、无需重启。审计动作 `system.ai_config.set`，不含密钥。
+- `test_ai_config(token)` → `AiConnectionTestDTO`：用已保存配置发送“请回复连接正常”，返回 `ok/message/model/audit_id`；需已启用。
+
+配置来源优先级：数据库应用内配置 > 启动时 `ACADEMIC_AI_*` 环境变量 > 默认值。环境变量现在仅作为数据库尚无记录时的首次预填/回退，仍可供无界面自动化部署使用。`AiServiceConfigDTO.source` 为 `database` 或 `environment`。按 OpenAI Chat Completions（CC）协议调用任意兼容服务商；不绑定具体厂商、不依赖第三方 Python SDK。
+
+回退用环境变量：
 
 | 环境变量 | 默认 / 说明 |
 | --- | --- |
@@ -43,11 +58,11 @@
 | `ACADEMIC_AI_MAX_OUTPUT_TOKENS` | 默认 `800`；`0` 表示请求中不发送 `max_tokens` |
 | `ACADEMIC_AI_TEMPERATURE` | 默认 `0.2`，范围 0–2 |
 
-桌面版/独立打包后端也从进程环境读取这些变量：`desktop/backend_runtime.py` 在构造数据库/路径配置后，通过 `AppConfig.from_env()` 把 AI 字段合入同一个 `AppConfig`（v1.1.0 起）。修改环境变量后必须重启后端/桌面进程，刷新页面不会生效。
+桌面版/独立打包后端也从进程环境读取这些变量：`desktop/backend_runtime.py` 在构造数据库/路径配置后，通过 `AppConfig.from_env()` 把 AI 字段合入同一个 `AppConfig`（v1.1.0 起）。但若管理员已经通过应用内页面保存过配置，则以数据库记录为准；只修改这些环境变量并重启时，也不会覆盖已有数据库配置。
 
 请求体包含 `model`、`messages`（system + user）、`temperature` 和可选的 `max_tokens`。响应从 `choices[0].message.content` 取文本（兼容 content 为分段文本数组）；HTTP 错误、网络错误、非法 JSON 或空文本统一返回脱敏的 `ServiceUnavailableError`，不把密钥写入错误消息。
 
-实现位置：`academic_backend/infrastructure/ai/openai_compatible.py`、`academic_backend/application/ai/service.py`、`academic_backend/interfaces/dto/ai.py`。外部模型调用发生在数据库读事务关闭之后；成功后再开独立写事务记审计。
+实现位置：`academic_backend/infrastructure/ai/openai_compatible.py`、`academic_backend/application/ai/service.py`、`academic_backend/application/ai/runtime_config.py`、`academic_backend/application/system/service.py`、`academic_backend/interfaces/dto/ai.py`、`academic_backend/interfaces/dto/ai_settings.py`。外部模型调用发生在数据库读事务关闭之后；成功后再开独立写事务记审计。
 
 ## 2. 教室预约（教学优先）
 
@@ -116,8 +131,8 @@
 ## 4. 本次涉及的核心代码与验证
 
 - 新 DTO：`interfaces/dto/ai.py`、`interfaces/dto/classroom_reservation.py`、`interfaces/dto/class_assignment.py`。
-- 新表与版本：`infrastructure/db_adapter/schema.py`（`SCHEMA_VERSION=3`、`classroom_reservation`、`class_course_assignment`、`teacher.college_id` 外键）、`schema_manager.py`（1/2→3 原地升级）。
+- 新表与版本：`infrastructure/db_adapter/schema.py`（`SCHEMA_VERSION=4`、`classroom_reservation`、`class_course_assignment`、`teacher.college_id` 外键、`ai_service_config`）、`schema_manager.py`（1/2/3→4 原地升级）。
 - 新权限控制复用现有角色自身权限（学生 `student.self`、教师 `teacher.self`、辅导员 `counselor.self`）；管理员审核/分配复用 `classroom.manage`/`offering.manage`。没有新增权限码，因此既有 RBAC 角色映射不需要迁移；除角色权限外，AI 与教室申请人接口还显式检查账号是否拥有对应角色，只有 admin 角色的账号无法冒用学生/教师/辅导员身份。
-- 自动测试：`tests/test_ai_client.py`（OpenAI 兼容请求/错误/配置脱敏 5 个）、`tests/integration/test_ai_summary.py`（三角色调用与越权 5 个）、`tests/integration/test_classroom_reservation.py`（座位/整间独占/250 人实际容量/审核/教学优先 5 个）、`tests/integration/test_class_course_assignment.py`（全员自动选课/多教学班/退课/容量回滚/权限/时间冲突 6 个）、`tests/domain/test_teaching_rules.py` 新增教室预约校验与状态机 2 个。教师学院外键另由 `tests/integration/test_organization.py` 和 `tests/integration/test_csv_transfer.py` 覆盖。测试需要隔离 WKGDB 的说明见 [development/backend/testing.md](development/backend/testing.md)。
+- 自动测试：`tests/test_ai_client.py`（OpenAI 兼容请求/错误/配置脱敏 5 个）、`tests/integration/test_ai_summary.py`（三角色调用与越权 5 个）、`tests/integration/test_ai_settings.py`（管理员应用内配置/密钥不回显/立即生效/连接测试 4 个）、`tests/integration/test_classroom_reservation.py`（座位/整间独占/250 人实际容量/审核/教学优先 5 个）、`tests/integration/test_class_course_assignment.py`（全员自动选课/多教学班/退课/容量回滚/权限/时间冲突 6 个）、`tests/domain/test_teaching_rules.py` 新增教室预约校验与状态机 2 个。教师学院外键另由 `tests/integration/test_organization.py` 和 `tests/integration/test_csv_transfer.py` 覆盖。测试需要隔离 WKGDB 的说明见 [development/backend/testing.md](development/backend/testing.md)。
 
 Schema 2/3 未新增任何权限码或修改既有权限名；`seed_identity_defaults` 会在初始化时照常补充缺失权限/角色关系。

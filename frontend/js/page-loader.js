@@ -58,6 +58,7 @@ const loaders = {
   "admin-report-exports": () => import("./pages/reporting/export-tasks.js"),
   "system-status": () => import("./pages/system/status.js"),
   "system-configs": () => import("./pages/system/configs.js"),
+  "system-ai-service": () => import("./pages/system/ai-service.js"),
   "system-thresholds": () => import("./pages/system/thresholds.js"),
   "system-backups": () => import("./pages/system/backups.js"),
   "system-cleanup": () => import("./pages/system/cleanup.js"),

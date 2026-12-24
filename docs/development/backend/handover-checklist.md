@@ -59,7 +59,7 @@
 - 内嵌 WKGDB 只停自己启动的实例；外部实例不受 `embedded_database.stop()` 控制。`init-db`/`health` CLI 结束时会停掉自启实例。
 - 冷备/恢复必须停 WKGDB；`BackupService` 是**本地数据目录冷备**，不是热备、不是 PITR、不自动备份远端 DB。恢复必须 `confirm=True` 且先通过校验。
 - 清理仅白名单过程表（`idempotency_record`、`export_task`、`registration_request`、`role_request`），有留存期/状态过滤/`dry_run`/原因/批次审计；核心成绩/选课/审计等不在其中。
-- 数据库当前是 `schema_version=3`（38 张表）。1→2 新增两张独立表；2→3 增加 `teacher.college_id` 外键、`legacy_department` 迁移旧文本并回填，由 `initialize()` 在同一事务内完成（WKGDB 的 ALTER 加列不能内联 REFERENCES，要先 `ADD COLUMN` 再 `ADD CONSTRAINT`）。没有通用自动增量迁移框架，后续若改旧表字段仍要备份、写迁移路径、更新 schema_meta 和测试，不能用“删库重新初始化”当作生产迁移。
+- 数据库当前是 `schema_version=4`（39 张表）。1→2 新增两张独立表；2→3 增加 `teacher.college_id` 外键、`legacy_department` 迁移旧文本并回填，由 `initialize()` 在同一事务内完成（WKGDB 的 ALTER 加列不能内联 REFERENCES，要先 `ADD COLUMN` 再 `ADD CONSTRAINT`）；3→4 只新增 `ai_service_config` 表。没有通用自动增量迁移框架，后续若改旧表字段仍要备份、写迁移路径、更新 schema_meta 和测试，不能用“删库重新初始化”当作生产迁移。
 
 ### 2.5 CSV 与 HTTP
 
@@ -89,12 +89,12 @@
 - 教师录入平时/期末成绩、保存草稿、提交全部；
 - 管理员锁定、发布；学生看到已发布成绩、绩点，选课状态变为已完成；
 - 已在真实运行的后端实例上通过 Facade/HTTP 调用链走通上述流程，并核对了课表、成绩和审计记录。
-- AI 总结：学生、教师、辅导员三角色在隔离库中完成生成并校验权限；AI 客户端用本地假 HTTP 服务覆盖请求/错误/配置脱敏。
+- AI 总结：学生、教师、辅导员三角色在隔离库中完成生成并校验权限；AI 客户端用本地假 HTTP 服务覆盖请求/错误/配置脱敏。管理员在应用内“系统运维 → AI 服务配置”保存 Base URL/API Key/模型/启停，保存后立即生效并可测试连接；API Key 只写不读。数据库无配置时才回退 `ACADEMIC_AI_*` 环境变量。
 - 教室预约：按座位与整间申请、容量累计、管理员审核/申请人取消、教学排课优先拦截、新排课自动取消冲突预约均有集成测试。
 - 行政班课程分配：多教学班一次分配、目标班在籍在读学生自动选课、已选/已完成/已退课处理、容量不足整体回滚、学生自选课时间冲突均有集成测试。
 - 教师所属院系外键：新建/查询/学院筛选、旧 department 唯一匹配兼容、非法学院拒绝、CSV `college_code` 导入导出、schema 2→3 隔离库迁移及数据库外键 23503 拒绝均已验证。
 - 教室整间预约：同一时段只要已有任意 `pending/approved` 预约或教学排课即拒绝；没有占用时可整间申请，250 人教室容量测试证明不设 100 硬上限，占用座位取实际 `capacity`。
-- 自动测试现状见 [testing.md](testing.md)：当前 130 个后端测试方法 + 35 个 HTTP 测试方法；真实 DB 集成需开关与隔离库。
+- 自动测试现状见 [testing.md](testing.md)：当前 134 个后端测试方法 + 35 个 HTTP 测试方法；真实 DB 集成需开关与隔离库。
 
 ### 未覆盖 / 交接后建议
 

@@ -146,7 +146,7 @@ index.html
 
 注意：`public` / `requiresAuth` / `readOnly` / `needsSemester` 目前在 `Guard` 中没有直接读取（`Guard` 按名称与 `session` 判断），不要仅依赖这些字段实现授权或禁用写操作。
 
-现有 69 条：`auth` 3（login/register/setup）、`full` 3（service/forbidden/not-found）、`shell` 63。完整表见 [路由与权限总表](frontend-route-map.md)。
+现有 70 条：`auth` 3（login/register/setup）、`full` 3（service/forbidden/not-found）、`shell` 64。完整表见 [路由与权限总表](frontend-route-map.md)。
 
 ### 5.2 匹配与导航
 
@@ -531,8 +531,9 @@ JS 侧通过 `globalThis.pywebview?.api`（`core/desktop.js` 的 `desktopApi()`�
 - 表单用 `openFormDialog`，唯一字段是可选的 `focus` textarea；客户端校验最多 500 字符。提交时调用 `app.api.call(audience, "ai_summary", {...payload, focus?})`。成功后用 `openDrawer` 展示 `summary`，`report_type`、`model`、`generated_at`、`audit_id`；关闭按钮用 `data-overlay-close`。
 - `summary` 必须按纯文本展示（`.ai-summary-text` 的 `white-space: pre-wrap`，使用 `html` 标签转义），不能当 Markdown/HTML 插入；这是 AI 生成内容的安全边界。成功后接口写 `ai.summary.generate` 审计。
 - 入口（仅角色门面，纯 admin 不能调用）：学生工作台 `data-student-ai-summary`（payload `{}`，后端取当前学期）；教师教学班详情 `data-offering-ai-summary`（`offering_id`）；辅导员班级详情 `data-class-ai-summary`（`class_id` + 当前 `semester_id`，无当前学期先 toast）。
-- 默认 `ACADEMIC_AI_ENABLED=false`，后端返回 503 `SERVICE_UNAVAILABLE`（“AI 总结功能未启用”）；`openFormDialog` 会保留表单并显示错误，不要在前端假装成功。启用变量：`ACADEMIC_AI_ENABLED`、`ACADEMIC_AI_BASE_URL`、`ACADEMIC_AI_API_KEY`、`ACADEMIC_AI_MODEL`、`ACADEMIC_AI_TIMEOUT_SECONDS` 等。
-- **桌面 runtime 接线**：`desktop/backend_runtime.py` 手工构造 `AppConfig`（DB/路径），v1.1.0 用 `AppConfig.from_env()` 读取 `ACADEMIC_AI_*` 后 `dataclasses.replace` 合入。改这里时不要丢 AI 字段，否则 `ai_summary` 永远返回“未启用”（即便环境变量已设置）。
+- 默认启用状态为 false，后端返回 503 `SERVICE_UNAVAILABLE`（“AI 总结功能未启用”）；`openFormDialog` 会保留表单并显示错误，不要在前端假装成功。管理员在“系统运维 → AI 服务配置”页填写/保存启用配置后立即生效；`ACADEMIC_AI_*` 环境变量只在数据库无配置时作为首次回退。
+- **管理员 AI 服务配置页**：`frontend/js/pages/system/ai-service.js`，路由 `system.ai-service`（`/system/ai-service`，组件 `system-ai-service`，权限 `system.config.manage`，侧栏“系统运维 → AI 服务配置”）。调用 `system.get_ai_config` 显示启停、Base URL、模型、密钥是否已配置、超时/Token/温度、来源和更新时间；编辑弹窗调用 `system.set_ai_config`（API Key 不回显，留空保持，可勾选清除），保存后立即生效；`system.test_ai_config` 测试连接并显示结果。页面不把密钥写入日志/localStorage。
+- **桌面 runtime 接线**：`desktop/backend_runtime.py` 手工构造 `AppConfig`（DB/路径），v1.1.0 用 `AppConfig.from_env()` 读取 `ACADEMIC_AI_*` 后 `dataclasses.replace` 合入。应用内 `ai_service_config` 记录优先级高于这些启动环境变量；改这里时不要丢环境回退字段，否则首次启动没有页面配置时 `ai_summary` 会返回“未启用”。
 
 ### 16.2 教室预约（三角色共用申请页 + 管理员审核页）
 
