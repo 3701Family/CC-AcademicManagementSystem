@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 REQUIRED_TABLES = (
     "schema_meta",
@@ -41,6 +41,8 @@ REQUIRED_TABLES = (
     "cleanup_batch",
     "backup_record",
     "idempotency_record",
+    "class_course_assignment",
+    "classroom_reservation",
 )
 
 DDL_STATEMENTS: tuple[str, ...] = (
@@ -557,6 +559,43 @@ DDL_STATEMENTS: tuple[str, ...] = (
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS class_course_assignment (
+        assignment_id SERIAL PRIMARY KEY,
+        class_id INT NOT NULL REFERENCES class_group(class_id),
+        offering_id INT NOT NULL REFERENCES course_offering(offering_id),
+        assigned_by INT REFERENCES user_account(account_id),
+        assigned_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (class_id, offering_id)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS classroom_reservation (
+        reservation_id SERIAL PRIMARY KEY,
+        classroom_id INT NOT NULL REFERENCES classroom(classroom_id),
+        semester_id INT NOT NULL REFERENCES semester(semester_id),
+        reservation_date DATE NOT NULL,
+        week_no INT NOT NULL CHECK (week_no BETWEEN 1 AND 30),
+        weekday INT NOT NULL CHECK (weekday BETWEEN 1 AND 7),
+        start_period INT NOT NULL CHECK (start_period BETWEEN 1 AND 20),
+        end_period INT NOT NULL CHECK (end_period BETWEEN 1 AND 20),
+        requested_seats INT NOT NULL CHECK (requested_seats > 0),
+        whole_room BOOLEAN NOT NULL DEFAULT false,
+        purpose TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending'
+            CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')),
+        requested_by INT NOT NULL REFERENCES user_account(account_id),
+        requested_role TEXT NOT NULL
+            CHECK (requested_role IN ('student', 'teacher', 'counselor')),
+        reviewed_by INT REFERENCES user_account(account_id),
+        reviewed_at TIMESTAMP,
+        review_remark TEXT,
+        cancel_reason TEXT,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CHECK (end_period >= start_period)
+    )
+    """,
     "CREATE INDEX IF NOT EXISTS ix_student_major ON student(major_id)",
     "CREATE INDEX IF NOT EXISTS ix_student_class ON student(current_class_id)",
     "CREATE INDEX IF NOT EXISTS ix_membership_student ON student_class_membership(student_id)",
@@ -580,4 +619,11 @@ DDL_STATEMENTS: tuple[str, ...] = (
     "CREATE INDEX IF NOT EXISTS ix_audit_created ON audit_log(created_at)",
     "CREATE INDEX IF NOT EXISTS ix_registration_status ON registration_request(status)",
     "CREATE INDEX IF NOT EXISTS ix_role_request_status ON role_request(status)",
+    "CREATE INDEX IF NOT EXISTS ix_class_course_assignment_class ON class_course_assignment(class_id)",
+    "CREATE INDEX IF NOT EXISTS ix_class_course_assignment_offering ON class_course_assignment(offering_id)",
+    "CREATE INDEX IF NOT EXISTS ix_classroom_reservation_classroom ON classroom_reservation(classroom_id)",
+    "CREATE INDEX IF NOT EXISTS ix_classroom_reservation_date ON classroom_reservation(reservation_date)",
+    "CREATE INDEX IF NOT EXISTS ix_classroom_reservation_semester ON classroom_reservation(semester_id)",
+    "CREATE INDEX IF NOT EXISTS ix_classroom_reservation_requester ON classroom_reservation(requested_by)",
+    "CREATE INDEX IF NOT EXISTS ix_classroom_reservation_status ON classroom_reservation(status)",
 )

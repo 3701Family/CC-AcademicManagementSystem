@@ -290,6 +290,11 @@ class TeachingRepository(BaseRepository):
         )
         return rows, total
 
+    def list_active_classroom_rows(self) -> list[dict[str, Any]]:
+        return self._query(
+            "SELECT * FROM classroom WHERE status = 'active' ORDER BY classroom_id"
+        )
+
     # --------------------------------------------------------------- offering
     def insert_offering(
         self,

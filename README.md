@@ -13,7 +13,8 @@
 - [HTTP API 与传输协议](docs/http-api.md)
 - [CSV 批量导入导出](docs/csv-import-export.md)
 - [CSV 模板填写指南](docs/csv-template-guide.md)：15 个模板每列的含义、合法值、默认值、自然键、引用关系与可照抄示例。
-- [开发交接总览（后端 + 前端）](docs/development/README.md)：前端架构、模块清单、路由权限、维护验收，以及后端的架构、模块、数据规则、运维与测试清单。
+- [后端开发交接手册](docs/development/backend/README.md)：仅覆盖后端，包含架构、模块、数据规则、运行运维、测试验收与交接检查清单。
+- [前端开发交接总览](docs/development/frontend/README.md)：仅覆盖前端与桌面壳，包含架构、模块清单、路由权限、维护验收。
 - [Python Facade / HTTP API 参考](docs/api-reference.md)
 - [WKGDB HTTP/JSON 通讯协议 v2](docs/Communication-Protocol-v2.md)
 - [学业管理系统后端架构](docs/学业管理系统后端架构.txt)
@@ -253,18 +254,23 @@ python -m academic_http --host 127.0.0.1 --port 8080
 
 ## CSV 批量导入导出
 
-管理员可通过 Python 门面和 HTTP 接口批量导入/导出 15 个基础数据集：学院、专业、班级、人员、账号、辅导员、教师、学生、课程、先修关系、学期、教室、教学班、教学班教师和排课。接口与列定义见 [docs/csv-import-export.md](docs/csv-import-export.md)；**不知道模板每列怎么填，请看 [CSV 模板填写指南](docs/csv-template-guide.md)**（逐列说明、默认值、枚举、引用关系、15 个可直接照抄的完整示例）。
+管理员可通过 Python 门面和 HTTP 接口批量导入/导出 15 个基础数据集：学院、专业、班级、人员、账号、辅导员、教师、学生、课程、先修关系、学期、教室、教学班、教学班教师和排课。既可以逐个数据集导入，也可以把多个 CSV 表放进一个 ZIP 压缩包，调用 `admin.import_csv_archive` 或 `POST /api/csv/import-archive` 按依赖顺序逐文件解析导入。接口与列定义见 [docs/csv-import-export.md](docs/csv-import-export.md)；**不知道模板每列怎么填，请看 [CSV 模板填写指南](docs/csv-template-guide.md)**（逐列说明、默认值、枚举、引用关系、15 个可直接照抄的完整示例）。
 
-前端入口：管理员登录后打开“管理中心 → 数据交换 → CSV 导入导出”。页面支持完整数据导出、空白模板下载、CSV 文件上传导入、粘贴文本导入、`skip_existing` / `fail_existing` 重复处理和逐行错误表格。文件上传走 `POST /api/csv/import/{dataset}`，完整导出走 `admin.export_csv`，模板下载走 `GET /api/csv/export/{dataset}?template=1`，粘贴导入走 `admin.import_csv`。
+前端入口：管理员登录后打开“管理中心 → 数据交换 → CSV 导入导出”。页面支持完整数据导出、空白模板下载、CSV 文件上传导入、粘贴文本导入、`skip_existing` / `fail_existing` 重复处理和逐行错误表格；另在页面上方提供“ZIP 批量导入”卡片（选择包含多个 `<dataset>.csv` 的 ZIP，一次提交并展示逐文件结果与忽略文件）。单文件上传走 `POST /api/csv/import/{dataset}`，ZIP 走 `POST /api/csv/import-archive`，完整导出走 `admin.export_csv`，模板下载走 `GET /api/csv/export/{dataset}?template=1`，粘贴导入走 `admin.import_csv`。
 
 Python 门面：
 
 ```python
-from academic_backend.interfaces.dto.data_transfer import CsvExportRequest, CsvImportRequest
+from academic_backend.interfaces.dto.data_transfer import (
+    CsvArchiveImportRequest,
+    CsvExportRequest,
+    CsvImportRequest,
+)
 
 backend.admin.list_csv_datasets(token)
 backend.admin.export_csv(token, CsvExportRequest(dataset="students"))
 backend.admin.import_csv(token, CsvImportRequest(dataset="colleges", content=csv_text))
+backend.admin.import_csv_archive(token, CsvArchiveImportRequest(archive=zip_bytes))
 ```
 
 HTTP 文件接口：
@@ -273,6 +279,7 @@ HTTP 文件接口：
 GET  /api/csv/datasets
 GET  /api/csv/export/{dataset}              # ?template=1 只导出表头
 POST /api/csv/import/{dataset}?mode=skip_existing
+POST /api/csv/import-archive?mode=skip_existing   # Content-Type: application/zip
 ```
 
 CSV 上传使用 `Content-Type: text/csv`，导出文件带 UTF-8 BOM。导入逐行处理，行错误不会回滚之前已成功的行；重复数据默认 `skip_existing`，也可用 `fail_existing` 记为错误。账号导出不包含口令。
@@ -317,6 +324,7 @@ python -m unittest discover -s academic_http/tests -p "test_*.py" -v
 
 `academic_backend/tests/integration/test_embedded_database.py` 会在 Windows 上使用 `vendor/wkgdb` 启动临时内嵌 WKGDB，验证自动启动、建表和自动停止，不依赖外部数据库服务。
 `academic_backend/tests/integration/test_csv_transfer.py` 需要外部 WKGDB 集成环境，验证 15 个数据集的导入、导出、模板、重复模式和权限。
+`academic_backend/tests/integration/test_csv_archive.py` 验证 15 个数据集打包为 ZIP 后的逆序条目、依赖排序、逐文件结果、重复模式与坏文件继续；解析层单测在 `academic_backend/tests/test_csv_archive.py`。
 
 其余 WKGDB 集成测试需要额外设置：
 

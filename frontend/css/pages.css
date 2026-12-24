@@ -973,6 +973,15 @@ button.schedule-block:hover {
   word-break: break-word;
 }
 
+.ai-summary-text {
+  padding: 2px 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.85;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 1080px) {
   .dashboard-quick,
   .report-grid,

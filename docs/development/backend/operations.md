@@ -1,14 +1,13 @@
 # 运行、配置与运维手册
 
 > 面向：首次搭建开发环境、启动服务、恢复数据或排查业务/运行问题的人。
-> 更细的协议和 CSV 规则请配合 [http-api.md](../http-api.md)、[embedded-wkgdb.md](../embedded-wkgdb.md)、[csv-import-export.md](../csv-import-export.md)、[csv-template-guide.md](../csv-template-guide.md) 阅读。
+> 更细的协议和 CSV 规则请配合 [http-api.md](../../http-api.md)、[embedded-wkgdb.md](../../embedded-wkgdb.md)、[csv-import-export.md](../../csv-import-export.md)、[csv-template-guide.md](../../csv-template-guide.md) 阅读。
 
 ## 1. 环境要求
 
 - Python 3.10+（Windows 下命令示例使用 PowerShell）。
 - 内嵌数据库仅 Windows x64：`vendor/wkgdb/wkgdb-server.exe` 等文件随仓库提供。
 - 后端运行不依赖第三方 Python Web 框架或 ORM；HTTP 网关使用标准库 `ThreadingHTTPServer`。
-- 桌面壳和构建依赖（pywebview/pythonnet/PyInstaller）只与 `desktop/`、`scripts/build_desktop.py` 有关，不是独立后端或 HTTP 网关的必需依赖。
 - 如果不用内嵌实例，可设置 `ACADEMIC_AUTO_START_DATABASE=false` 指向外部/远程 WKGDB；对应地址必须符合 WKGDB HTTP/JSON v2 协议，并具备可建表/读写应用表的服务账号。
 
 > 在仓库根目录执行以下命令时，Windows PowerShell 先设置：
@@ -37,16 +36,19 @@
 | `ACADEMIC_BACKUP_DIR` | 冷备输出根目录；未设置则备份服务不可用；不能位于数据库数据目录内部 |
 | `ACADEMIC_EXPORT_DIR` | 报表导出目录；未设置时 `export_report` 会返回 `SERVICE_UNAVAILABLE`，需要时先配置 |
 | `ACADEMIC_LOG_LEVEL` | 默认 INFO；DEBUG/INFO/WARNING/ERROR/CRITICAL |
+| `ACADEMIC_AI_ENABLED` | 默认 false；开启学生/教师/辅导员 AI 总结功能。关闭时 AI 接口返回 503，不读数据、不发网络请求 |
+| `ACADEMIC_AI_BASE_URL` | 默认 `https://api.openai.com/v1`；任何 OpenAI Chat Completions 兼容服务均可，实际请求 `{base_url}/chat/completions` |
+| `ACADEMIC_AI_API_KEY` | 默认空；非空时 `Authorization: Bearer`；`repr`/`sanitized()`/`info` 不输出该密钥 |
+| `ACADEMIC_AI_MODEL` | 默认 `gpt-4o-mini`；按服务商模型名配置 |
+| `ACADEMIC_AI_TIMEOUT_SECONDS` / `ACADEMIC_AI_MAX_OUTPUT_TOKENS` / `ACADEMIC_AI_TEMPERATURE` | 默认 30 秒 / 800（0 表示省略 max_tokens）/ 0.2（0–2） |
 | `ACADEMIC_BOOTSTRAP_ADMIN` / `ACADEMIC_BOOTSTRAP_ADMIN_PASSWORD` | 仅 `init-db` 首个管理员使用；也可用命令行参数 |
-| `ACADEMIC_APP_DATA_DIR` | 仅桌面配置使用（`desktop/config.py`）；覆盖桌面应用数据目录，不是后端 `AppConfig` 字段 |
-
 **安全规则**：WKGDB 服务账号口令和应用管理员口令是两套不同的口令。不要把口令写进仓库、命令行日志、文档或错误消息；`AppConfig` 的 `repr`/`sanitized()` 不输出口令，`info` 命令可用来核对脱敏配置。
 
 ## 3. 首次初始化
 
 ### 3.1 准备服务账号
 
-通过环境变量或启动器配置 WKGDB 服务账号。`academic_local` 是仓库打包配置中可能看到的本地用户名，但**不要假设任何默认口令**；以当前运行环境/管理员提供为准。
+通过环境变量或启动器配置 WKGDB 服务账号。**不要假设任何默认口令**；以当前运行环境/管理员提供为准。
 
 ### 3.2 建表、种子和首个管理员
 
@@ -60,10 +62,10 @@ python -m academic_backend init-db `
 行为：
 
 1. 解析配置；按需启动内嵌 WKGDB。
-2. `SchemaManager.initialize()` 幂等建 36 张表；`seed_identity_defaults()` 写入内置角色/权限。
+2. `SchemaManager.initialize()` 幂等建 38 张表；`seed_identity_defaults()` 写入内置角色/权限。既有 schema 1 数据库会补建 `class_course_assignment`、`classroom_reservation`，并把 `schema.version` 原地升级为 2（不删改旧表数据）。
 3. `ensure_admin()` 校验用户名/口令策略；若同名账号已存在且是有效 admin，则返回原 account_id（不会重置口令）；若账号存在但不是 admin，则报业务规则错误。
 4. 结束后关闭本次 DB 客户端并停止自己启动的内嵌实例。
-5. 打印 `{status:"initialized", schema_version:1, admin_account_id:...}`。
+5. 打印 `{status:"initialized", schema_version:2, admin_account_id:...}`。
 
 **不要**在已有数据的生产库随意重复执行 `init-db` 来“重置管理员”；它不会重置已有 admin 的口令。忘记口令应通过已登录的管理员在账号管理中重置。
 
@@ -95,7 +97,7 @@ python -m academic_http --host 127.0.0.1 --port 8080
 - 首次使用前仍需 `init-db` 建表。网关启动时 `AcademicBackend` 也会按需启动内嵌 WKGDB。
 - 所有 Facade 方法：`POST /api/{facade}/{method}`，参数为 JSON；登录取得 `session_token` 后传 `Authorization: Bearer <token>`（或 `X-Session-Token`）。
 - 路由清单：`GET /api/routes`（无需登录）；健康：`GET /health`。
-- 具体示例和响应格式见 [http-api.md](../http-api.md) / [academic_http/README.md](../../academic_http/README.md)。
+- 具体示例和响应格式见 [http-api.md](../../http-api.md) / [academic_http/README.md](../../../academic_http/README.md)。
 
 ### 4.3 只检查健康
 
@@ -104,13 +106,6 @@ python -m academic_backend health
 ```
 
 按配置需要会自动启动内嵌实例，命令结束会停止自己启动的实例。输出包含状态、协议版本、恢复状态、limits 和 capabilities。
-
-### 4.4 打包桌面版边界
-
-打包版由 `desktop/` + `frontend/` + HTTP 网关 + 内嵌 WKGDB 组成。桌面运行数据通常在 `%LOCALAPPDATA%\AcademicManagementSystem`（可由 `ACADEMIC_APP_DATA_DIR` 覆盖），与开发仓库的 `runtime/` 不是同一目录。
-
-- 修改后端源码后，独立源码/HTTP 网关会立即可用；**打包 exe 不会自动包含**，需要重新构建（`python -m scripts.build_desktop`，依赖和发布布局见根 README）。
-- 排查打包版“改了没生效”，先确认 exe 是否重新打包、服务读取的是桌面数据目录还是仓库目录。
 
 ## 5. 一套正常的学期启动顺序
 
@@ -139,7 +134,7 @@ python -m academic_backend health
 5. 学生学籍 `status` 和 `study_status` 都 active 吗？先修满足吗？容量满了吗？
 6. 是否已经 `completed`（不能重复选）；只是 `dropped` 可以重选；`enrolled` 调用会 unchanged。
 7. 学生端 `available_courses` 默认只看当前学期；API 显式传 `semester_id` 可以预览其他学期的开放教学班，但 `enroll` 仍会按该学期的窗口/状态校验。
-8. 如果前端“选了但报错”，看返回的业务错误原文，不要只查列表是否显示；列表筛选与 `enroll` 的校验点并不完全相同（见 [data-model-and-rules.md](data-model-and-rules.md) 第 4 节）。
+8. 如果调用方显示“选了但报错”，看返回的业务错误原文，不要只查列表是否显示；列表筛选与 `enroll` 的校验点并不完全相同（见 [data-model-and-rules.md](data-model-and-rules.md) 第 4 节）。
 
 ## 6. CSV 导入导出
 
@@ -154,12 +149,16 @@ colleges → majors → classes → persons → accounts → counselors → teac
 
 - 入口：
   - Python：`backend.admin.list_csv_datasets()`, `export_csv(...)`, `import_csv(...)`（或经 HTTP 通用 JSON 路由 `/api/admin/export_csv`、`/api/admin/import_csv`）。
+  - Python 压缩包：`backend.admin.import_csv_archive(token, CsvArchiveImportRequest(archive=zip_bytes, mode="skip_existing"))`。
   - HTTP 文件：`GET /api/csv/datasets`、`GET /api/csv/export/{dataset}?template=1`、`POST /api/csv/import/{dataset}?mode=skip_existing|fail_existing`；需要管理员 Bearer 令牌和 CSV 内容类型。
+  - HTTP 压缩包：`POST /api/csv/import-archive?mode=skip_existing|fail_existing`，`Content-Type: application/zip` 上传 ZIP；通用 JSON `/api/admin/import_csv_archive` 传 base64 的 `archive` 字段也可以。
 - 语义：
   - 导入只创建新记录，不更新已有记录；自然键重复时 `skip_existing`（默认）跳过或 `fail_existing` 记为错误。
   - 行级错误返回行号/字段/原因，最多返回前 1000 条，`errors_truncated` 表示截断情况。
-  - **不是全量原子事务**：单行失败不会回滚之前已成功的行。导入前应备份，先导入依赖表，按汇总核对 `created/skipped/error`。
-  - 导入的字段、默认值、枚举和例子见 [csv-template-guide.md](../csv-template-guide.md)；列定义/接口细节见 [csv-import-export.md](../csv-import-export.md)。
+  - **不是全量原子事务**：单行失败不会回滚之前已成功的行。导入前应备份，按汇总核对 `created/skipped/error`。
+  - ZIP 压缩包会按依赖顺序自动处理，不依赖条目顺序；文件名取 basename、大小写不敏感并接受常见英文单数名（`Student.csv`→`students`）、系统导出名（`students-20261224-120000.csv`）和模板名（`students-template.csv`）。未知 CSV 文件名、重复数据集、非法路径、加密和超限（256 条、单文件 16 MiB、总解压 64 MiB）会在导入前整包拒绝。
+  - 压缩包内文件级失败（缺列、空 CSV、非法 UTF-8）只在 `files[].status="failed"` 中报告，其余文件继续；单文件逐行错误则 `status="completed_with_errors"`。`completed_files`、`failed_files`、`created_rows`、`error_rows` 在根结果汇总，逐行详情在 `files[].result.errors`。参见 [csv-import-export.md](../../csv-import-export.md)。
+  - 导入的字段、默认值、枚举和例子见 [csv-template-guide.md](../../csv-template-guide.md)；列定义/接口细节见 [csv-import-export.md](../../csv-import-export.md)。
 - 不要用 CSV 走选课、成绩、学生评价；那些必须走对应业务 Facade 以经过状态机/权限/审计。
 
 ## 7. 备份、恢复与清理
@@ -204,10 +203,9 @@ finally:
 | 内嵌 WKGDB 最近启动日志 | `runtime/wkgdb-server.log` |
 | 备份 | `ACADEMIC_BACKUP_DIR`（必须显式/启动器配置） |
 | 报表导出 | `ACADEMIC_EXPORT_DIR` |
-| 打包桌面数据 | 通常 `%LOCALAPPDATA%\AcademicManagementSystem`，由 `desktop/config.py` 解析；可用 `ACADEMIC_APP_DATA_DIR` 覆盖 |
 | WKGDB 发布二进制 | `vendor/wkgdb/`（应随仓库提交） |
 
-不要提交 `runtime/`、备份、日志、`build/` 或任何含账号/口令的本地文件。不要把仓库的 `runtime/` 当成打包版的数据目录，两者数据不共享。
+不要提交 `runtime/`、备份、日志或任何含账号/口令的本地文件。
 
 ## 9. 常见故障与排错顺序
 
@@ -227,11 +225,10 @@ finally:
 | CSV 导入正常但后续查不到 | CSV 只导入 15 个管理员数据集；是否引用状态/学期 current 等业务条件；查看具体查询和过滤条件 |
 | 冷备报“必须先停止 WKGDB” | 先 `backend.embedded_database.stop()`；外部 DB 另行停机；完成后重启；需要 `ACADEMIC_BACKUP_DIR` |
 | HTTP 请求被体量拒绝 | 默认 1 MB；提高 `--max-body-bytes` 或拆分；网关只支持 http(s) body，保证 UTF-8/Content-Type |
-| 打包程序改了后端没效果 | 打包的是构建时副本；重新构建，并确认使用的是打包程序的数据目录（不是仓库 runtime） |
 
 ## 10. 版本升级与回滚注意
 
 - 当前 `schema_meta` 为版本 1；升级涉及表结构时，先冷备，再在副本上验证 `SchemaManager` 和迁移脚本。仓库目前没有自动迁移框架。
-- 升级内嵌 WKGDB 时核对 `vendor/wkgdb` 发布文件与 [Communication-Protocol-v2.md](../Communication-Protocol-v2.md)，不要混用旧数据目录不备份。
-- 任何改变 Facade 签名/DTO 的升级，应同时更新 [api-reference.md](../api-reference.md) 与前端/HTTP 调用者；否则序列化或路由会失败。
+- 升级内嵌 WKGDB 时核对 `vendor/wkgdb` 发布文件与 [Communication-Protocol-v2.md](../../Communication-Protocol-v2.md)，不要混用旧数据目录不备份。
+- 任何改变 Facade 签名/DTO 的升级，应同时更新 [api-reference.md](../../api-reference.md) 与所有调用方；否则序列化或路由会失败。
 - 回滚时优先回滚代码并恢复冷备，不要用旧版本直接打开新 schema 数据目录。

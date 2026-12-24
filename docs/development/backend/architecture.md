@@ -1,7 +1,7 @@
 # 后端架构说明
 
 > 对应代码：`academic_backend/`、`academic_http/`、`academic_wkgdb/`。
-> 设计背景和原始约束见 [学业管理系统后端架构.txt](../学业管理系统后端架构.txt)；本页以当前实现为准。
+> 设计背景和原始约束见 [学业管理系统后端架构.txt](../../学业管理系统后端架构.txt)；本页以当前实现为准。
 
 ## 1. 架构定位
 
@@ -9,20 +9,18 @@
 
 - 单体：同一进程内的 7 个 Facade 共享一次 `AcademicBackend` 装配，不引入消息队列、事件溯源、分布式事务或微服务。
 - 模块化：按身份、组织、教学资源、学业过程、报表、系统运维分域；域内再分接口层、应用层、领域层和基础设施层。
-- 可嵌入：桌面程序、独立 HTTP 服务或自动化脚本都可以直接创建 `AcademicBackend`；`academic_http` 只是把同一个 Facade 暴露为 HTTP 的传输适配层，不是另一套业务。
+- 可嵌入：独立 HTTP 服务、自动化脚本或其他后端宿主都可以直接创建 `AcademicBackend`；`academic_http` 只是把同一个 Facade 暴露为 HTTP 的传输适配层，不是另一套业务。
 - 数据库隔离：业务代码只依赖 `WkgDbClient` 提供的事务会话和执行接口，所有 WKGDB HTTP/JSON 协议细节封装在 `infrastructure/db_adapter/`。
 
-### 不在本手册的后端内部
+### 范围边界
 
-- `frontend/`：原生 HTML/CSS/ES Modules 页面。它通过 HTTP JSON 或桌面桥接调用 Facade，不承载最终业务规则。
-- `desktop/`：`pywebview` 桌面壳、运行时配置、HTTP 网关与内嵌 WKGDB 进程的宿主。它会设置 `ACADEMIC_*` 环境和应用数据目录，但后端业务代码不应反向 import 桌面模块。
-- `scripts/build_desktop.py`：打包发布脚本。修改 `academic_backend` / `academic_wkgdb` / `academic_http` 后，要重新构建打包版才会进入 exe；仓库源码运行与打包版运行是两种运行形态。
+本手册只覆盖后端包。前端交接使用独立的目录/文档，不在本手册展开。
 
 ## 2. 分层与依赖方向
 
 ```text
 ┌──────────────────────────────────────────────┐
-│  调用方：桌面壳 / 浏览器前端 / HTTP 客户端     │
+│  调用方：HTTP 客户端 / 后端嵌入式宿主 / 自动化脚本 │
 └──────────────────────────────────────────────┘
                      │  Python Facade 或 HTTP JSON
                      ▼
@@ -58,7 +56,7 @@
 - `application/*`：依赖 `domain` 规则、`infrastructure.repositories`、`infrastructure.query_services`、`interfaces.dto`、`interfaces.errors`。用例的权限校验、事务、幂等、审计和跨表编排都在这里。
 - `infrastructure/*`：
   - `repositories/*`：写模型和读回实体；SQL 和参数化都在这一层。
-  - `query_services/*`：按页面/报表需要的 join、聚合、视图读取，返回 DTO。
+- `query_services/*`：按读模型/报表需要的 join、聚合、视图读取，返回 DTO。
   - `db_adapter/*`：WKGDB 协议、连接、错误翻译、schema。
   - `security/*`、`audit/*`、`backup/*`、`retention/*`、`export/*`、`cache/*`、`unit_of_work/*`：横切能力。
 - `interfaces/*`：公开 Facade、DTO、错误；Facade 不做业务判断。
@@ -80,7 +78,7 @@ create_backend(config=None)
             AuthService, AdminService, OrganizationAdminService,
             TeachingAdminService, AcademicAdminService, StudentService,
             TeacherService, ReportingService, CounselorService,
-            BackupService, SystemService, CsvTransferService
+            BackupService, SystemService, CsvTransferService, CsvArchiveImportService
        5. 构造 7 个 Facade：auth/admin/student/teacher/counselor/reporting/system
        6. EmbeddedWkgDb(config).ensure_started()
        7. 失败时关闭 DB 客户端并抛出；成功后可 initialize_database()
@@ -92,7 +90,7 @@ create_backend(config=None)
 - `AcademicBackend` 本身也提供 `health()` 和 `initialize_database()`；业务调用应走 `backend.auth / backend.admin / ...`。
 - `initialize_database()` 是**独立于构造函数**的显式步骤：`DatabaseInitializer.initialize()` 运行 `SchemaManager.initialize()`，写入内置角色/权限，再按参数确保首个管理员。
 - `close()` 先关闭 DB 会话，再 `stop()` 由本进程启动的内嵌 WKGDB；已存在的外部 WKGDB 不会被关闭。`__enter__/__exit__` 可用于 with 语法。
-- 嵌入管理器通过 `backend.embedded_database` 暴露；桌面外壳或冷备恢复代码用得到它。
+- 嵌入管理器通过 `backend.embedded_database` 暴露；宿主程序或冷备恢复代码用得到它。
 
 ### 3.1 CLI 入口
 
@@ -154,7 +152,7 @@ Facade → Service（认证、权限、page_size 校验）
 
 - 内置角色：`admin`（全部权限）、`student`（本人选课/成绩/评价/查询）、`teacher`（本人授课、名单、成绩录入/修改申请）、`counselor`（负责班级跟踪/报表/预警）。
 - 权限码、角色默认权限和 `Authorizer` 在 `infrastructure/security/rbac.py`。`admin` 角色/admin 权限码绕过细粒度权限判断；非管理员必须持有权限码。
-- 核心数据范围规则（在 application service 内再加一层，不依赖前端）：
+- 核心数据范围规则（在 application service 内再加一层，不依赖调用方）：
   - 学生：通过账号的 `person_id` 找到 student ID；只能读/改本人选课、成绩、评价。
   - 教师：只能进入 `primary_teacher_id` 或本人聘任记录关联的教学班；改成绩前校验本人授课关系。
   - 辅导员：只能操作/查看本人负责班级范围。
@@ -164,7 +162,7 @@ Facade → Service（认证、权限、page_size 校验）
 ## 6. 错误模型与输出
 
 - `interfaces/errors/models.py`：`AppError` 根类；`ErrorCode` 包括 `INVALID_ARGUMENT`、`UNAUTHENTICATED`、`PERMISSION_DENIED`、`NOT_FOUND`、`CONFLICT`、`BUSINESS_RULE`、`IDEMPOTENCY_CONFLICT`、`DATABASE_ERROR`、`SERVICE_UNAVAILABLE`、`INTERNAL_ERROR`。
-- Facade 捕获并返回/抛出这些错误；HTTP 层再映射为 `{ok:false, error:{code,message,details}}`（见 [http-api.md](../http-api.md)）。
+- Facade 捕获并返回/抛出这些错误；HTTP 层再映射为 `{ok:false, error:{code,message,details}}`（见 [http-api.md](../../http-api.md)）。
 - 成功写操作统一返回 `OperationResult`（operation、resource_type、resource_id、status、audit_id、message、data）；分页读使用 `PageResult`（items、total、page、page_size），入参使用 `PageRequest`（默认 page_size 20，最大受配置 200 约束）。
 - DTO 是 frozen dataclass（`interfaces/dto/serialize.py` 的 `Dto` 基类），列表统一转为 tuple；不直接返回数据库行。
 - 错误消息面向用户可读，但不得包含 SQL、堆栈、数据库文件路径或口令。
@@ -182,7 +180,7 @@ Facade → Service（认证、权限、page_size 校验）
 | `DbResult`/`DbHealth` 等 | `db_adapter/client.py` | WKGDB 响应解析到数据类型。 |
 | `DatabaseError`/`ServiceUnavailableError` | `interfaces/errors` + `db_adapter/errors.py` | HTTP 层协议错误翻译成后端语义错误。 |
 
-WKGDB 协议、版本与会话细节见 [Communication-Protocol-v2.md](../Communication-Protocol-v2.md)、[embedded-wkgdb.md](../embedded-wkgdb.md)。
+WKGDB 协议、版本与会话细节见 [Communication-Protocol-v2.md](../../Communication-Protocol-v2.md)、[embedded-wkgdb.md](../../embedded-wkgdb.md)。
 
 ## 8. 横切能力
 
@@ -209,7 +207,7 @@ WKGDB 协议、版本与会话细节见 [Communication-Protocol-v2.md](../Commun
 
 - `ensure_started()`：`ACADEMIC_AUTO_START_DATABASE=false` 或非本机 `ACADEMIC_DB_URL` 时跳过；已有健康 WKGDB 则附着；否则启动 `vendor/wkgdb/wkgdb-server.exe`，等待健康。
 - 只停止**自己启动**的实例；外部实例不动。`stop()` 由 `backend.close()` 调用，`atexit` 兜底。数据目录默认 `runtime/wkgdb-data`。
-- 数据、日志、备份路径见 [embedded-wkgdb.md](../embedded-wkgdb.md)；**不要提交 runtime**。
+- 数据、日志、备份路径见 [embedded-wkgdb.md](../../embedded-wkgdb.md)；**不要提交 runtime**。
 
 ### HTTP 网关
 
@@ -225,8 +223,8 @@ academic_http/server.py   ThreadingHTTPServer + BaseHTTPRequestHandler
 
 - `router.FacadeRouter` 维护 facade/method → callable 和参数名/类型目录；`codec` 根据签名自动把 JSON 转 DTO（dataclass/Enum/date/Decimal/嵌套 tuple），`errors` 把 `AppError` 转统一错误响应。
 - 认证头：`Authorization: Bearer <token>`，兼容 `X-Session-Token`；`auth.login` 和 `auth.submit_registration` 免令牌。
-- 请求体上限默认 1 MB（`--max-body-bytes`）；只允许 loopback 的浏览器 Origin 获得 CORS 允许头（为 WebView/dev 服务），不是开放公网网关。
-- 网关不引入第三方 Web 框架；标准库 `ThreadingHTTPServer`。传输规范 [http-api.md](../http-api.md)，CSV 文件接口 [csv-import-export.md](../csv-import-export.md)。
+- 请求体上限默认 1 MB（`--max-body-bytes`）；只为 loopback 的 Origin 生成 CORS 允许头（本地开发/嵌入场景），不是开放公网网关。
+- 网关不引入第三方 Web 框架；标准库 `ThreadingHTTPServer`。传输规范 [http-api.md](../../http-api.md)，CSV 文件接口 [csv-import-export.md](../../csv-import-export.md)。
 
 ## 10. 如何新增或修改一个用例
 
@@ -242,6 +240,6 @@ academic_http/server.py   ThreadingHTTPServer + BaseHTTPRequestHandler
 4. **Repository/QueryService**：只在需要时扩展；SQL 参数化，返回 DTO/实体，不向接口层泄露原始行。
 5. **Facade**：在 `interfaces/facade/*.py` 加薄方法签名和返回类型。HTTP 会自动发现/路由；无需在 `server.py` 写 if。
 6. **测试**：domain 规则单测；application/Facade 集成测试（在 `tests/integration/`，用真实 WKGDB 的隔离库）；涉及 HTTP 的路由/codec 测试在 `academic_http/tests/`。
-7. **文档**：更新 [api-reference.md](../api-reference.md)（或重新生成）、本目录 modules/data 相关页和阅读清单。
+7. **文档**：更新 [api-reference.md](../../api-reference.md)（或重新生成）、本目录 modules/data 相关页和阅读清单。
 
-**不要**：在 HTTP handler 里写业务 if/else；在 domain 里 new DB client；用前端隐藏按钮代替后端授权；用多个 session 绕过 UoW；把密码、会话 token 写审计 detail。
+**不要**：在 HTTP handler 里写业务 if/else；在 domain 里 new DB client；用调用方隐藏按钮代替后端授权；用多个 session 绕过 UoW；把密码、会话 token 写审计 detail。

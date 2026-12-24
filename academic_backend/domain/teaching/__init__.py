@@ -2,6 +2,7 @@
 
 from academic_backend.domain.teaching.entities import (
     Classroom,
+    ClassroomReservation,
     Course,
     CourseOffering,
     OfferingTeacher,
@@ -12,6 +13,7 @@ from academic_backend.domain.teaching.entities import (
 
 __all__ = [
     "Classroom",
+    "ClassroomReservation",
     "Course",
     "CourseOffering",
     "OfferingTeacher",

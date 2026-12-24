@@ -33,6 +33,7 @@ export function getMenu(session) {
         { label: "我的课表", route: "student.timetable", icon: "calendar" },
         { label: "我的成绩", route: "student.grades", icon: "chart" },
         { label: "课程评价", route: "student.evaluation", icon: "edit" },
+        { label: "教室预约", route: "student.classroom-reservations", icon: "calendar" },
       ], [], session),
     );
   }
@@ -42,6 +43,7 @@ export function getMenu(session) {
       section("教师服务", [
         { label: "我的教学班", route: "teacher.offerings", icon: "layers", activeFor: ["teacher.offerings", "teacher.offering"] },
         { label: "我的课表", route: "teacher.timetable", icon: "calendar" },
+        { label: "教室预约", route: "teacher.classroom-reservations", icon: "calendar" },
       ], [], session),
     );
   }
@@ -50,6 +52,7 @@ export function getMenu(session) {
     sections.push(
       section("辅导员服务", [
         { label: "负责班级", route: "counselor.classes", icon: "users", activeFor: ["counselor.classes", "counselor.class"] },
+        { label: "教室预约", route: "counselor.classroom-reservations", icon: "calendar" },
       ], [], session),
     );
   }
@@ -81,9 +84,11 @@ export function getMenu(session) {
             items: [
               { label: "课程与先修", route: "admin.courses", icon: "book" },
               { label: "教室管理", route: "admin.classrooms", icon: "school" },
+              { label: "教室预约审核", route: "admin.classroom-reservations", icon: "calendar" },
               { label: "开课教学班", route: "admin.offerings", icon: "layers", activeFor: ["admin.offerings", "admin.offering-detail"] },
               { label: "排课管理", route: "admin.schedules", icon: "calendar" },
               { label: "教学班聘任", route: "admin.offering-teachers", icon: "user-plus" },
+              { label: "行政班课程分配", route: "admin.class-course-assignments", icon: "user-plus" },
             ],
           },
           {

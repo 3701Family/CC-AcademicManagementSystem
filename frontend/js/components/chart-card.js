@@ -60,7 +60,7 @@ export function createChartCard({
   let renderVersion = 0;
 
   function renderEmpty() {
-    body.innerHTML = renderHtml(`
+    body.innerHTML = renderHtml(html`
       <div class="empty-state compact">
         <div class="state-icon">${icon("chart", 24)}</div>
         <div class="state-title">${emptyTitle}</div>

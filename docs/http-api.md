@@ -53,12 +53,15 @@ auth | student | teacher | admin | counselor | reporting | system
 | `GET /api/csv/datasets` | 返回可用数据集、列和必填列 |
 | `GET /api/csv/export/{dataset}` | 返回 `text/csv` 文件；`?template=1` 只返回表头 |
 | `POST /api/csv/import/{dataset}` | 上传 CSV 文件体；`?mode=skip_existing` 或 `?mode=fail_existing` |
+| `POST /api/csv/import-archive` | 上传 ZIP 压缩包，内含多个 CSV 数据集；`?mode=skip_existing` 或 `?mode=fail_existing` |
 
-- 这三个接口都需要 `Authorization: Bearer <session_token>`，且需要管理员权限。
+- 这些接口都需要 `Authorization: Bearer <session_token>`，且需要管理员权限。
 - 上传使用 `Content-Type: text/csv`，编码为 UTF-8；也接受 `application/csv`、`application/vnd.ms-excel` 和 `application/octet-stream`。
+- 压缩包上传使用 `Content-Type: application/zip`（也接受 `application/x-zip-compressed`、`application/x-zip`、`application/octet-stream`）；ZIP 内只读取 `.csv` 文件，按数据集依赖顺序逐个导入，结果在 `data.files` 中逐文件返回。
 - 导出响应带 `Content-Disposition: attachment` 和 UTF-8 BOM，文件名形如 `students-20261223-120000.csv`。
 - 导入成功返回统一 JSON envelope，逐行错误在 `data.errors` 中。
 - 通用 JSON 路由 `POST /api/admin/export_csv`、`POST /api/admin/import_csv` 同样可用，适合前端在 JSON 中传 CSV 字符串。
+- 通用 JSON 路由 `POST /api/admin/import_csv_archive` 也可用，请求体为 `{"archive":"<ZIP 的标准 base64>","mode":"skip_existing"}`；直接上传 ZIP 文件推荐用 `POST /api/csv/import-archive`。
 - 默认请求体上限为 1 MB，可通过 `--max-body-bytes` 调整。
 
 完整数据集、列定义与导入语义见 [csv-import-export.md](csv-import-export.md)。

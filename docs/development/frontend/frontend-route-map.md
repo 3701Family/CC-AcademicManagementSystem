@@ -1,6 +1,6 @@
 # 前端路由与权限总表
 
-> 本表依据 `frontend/js/routes.js`（v1.0.2，64 条）整理；如果修改了路由元数据，请同步本表。**真正的授权以后端校验为准**，这里列的是前端 `Guard` 的导航条件与 `session.canAccess` 的过滤结果。
+> 本表依据 `frontend/js/routes.js`（v1.1.0，69 条）整理；如果修改了路由元数据，请同步本表。**真正的授权以后端校验为准**，这里列的是前端 `Guard` 的导航条件与 `session.canAccess` 的过滤结果。
 
 ## 阅读说明
 
@@ -34,6 +34,7 @@
 | `student.timetable` | `/student/timetable` | 我的课表 | `student-timetable` | role = student |
 | `student.grades` | `/student/grades` | 我的成绩 | `student-grades` | role = student |
 | `student.evaluation` | `/student/evaluation` | 课程评价 | `student-evaluation` | role = student |
+| `student.classroom-reservations` | `/student/classroom-reservations` | 教室预约 | `classroom-reservations` | role = student |
 
 ## 教师端（role = `teacher`）
 
@@ -42,6 +43,7 @@
 | `teacher.offerings` | `/teacher/offerings` | 我的教学班 | `teacher-offerings` | role = teacher |
 | `teacher.offering` | `/teacher/offerings/:offeringId` | 教学班详情 | `teacher-offering` | role = teacher |
 | `teacher.timetable` | `/teacher/timetable` | 我的课表 | `teacher-timetable` | role = teacher |
+| `teacher.classroom-reservations` | `/teacher/classroom-reservations` | 教室预约 | `classroom-reservations` | role = teacher |
 
 ## 辅导员端（role = `counselor`）
 
@@ -49,6 +51,7 @@
 | --- | --- | --- | --- | --- |
 | `counselor.classes` | `/counselor/classes` | 负责班级 | `counselor-classes` | role = counselor |
 | `counselor.class` | `/counselor/classes/:classId` | 班级详情 | `counselor-class` | role = counselor |
+| `counselor.classroom-reservations` | `/counselor/classroom-reservations` | 教室预约 | `classroom-reservations` | role = counselor |
 
 ## 管理中心（管理页）
 
@@ -64,10 +67,12 @@
 | `admin.counselors` | `/admin/counselors` | 辅导员管理 | `admin-counselors` | `org.counselor.manage` + `org.class.manage` |
 | `admin.courses` | `/admin/courses` | 课程与先修 | `admin-courses` | `teaching.course.manage` + `org.college.manage` |
 | `admin.classrooms` | `/admin/classrooms` | 教室管理 | `admin-classrooms` | `teaching.classroom.manage` |
+| `admin.classroom-reservations` | `/admin/classroom-reservations` | 教室预约审核 | `admin-classroom-reservations` | `teaching.classroom.manage` |
 | `admin.offerings` | `/admin/offerings` | 开课教学班 | `admin-offerings` | `teaching.offering.manage` + `teaching.course.manage` + `teaching.semester.manage` + `org.teacher.manage` |
 | `admin.offering-detail` | `/admin/offerings/:offeringId` | 教学班详情 | `admin-offering-detail` | `teaching.offering.manage` |
 | `admin.schedules` | `/admin/schedules` | 排课管理 | `admin-schedules` | `teaching.schedule.manage` + `teaching.offering.manage` + `teaching.classroom.manage` |
 | `admin.offering-teachers` | `/admin/offering-teachers` | 教学班聘任 | `admin-offering-teachers` | `teaching.offering_teacher.manage` + `teaching.offering.manage` + `org.teacher.manage` |
+| `admin.class-course-assignments` | `/admin/class-course-assignments` | 行政班课程分配 | `admin-class-course-assignments` | `teaching.offering.manage` |
 | `admin.semesters` | `/admin/semesters` | 学期管理 | `admin-semesters` | `teaching.semester.manage` |
 | `admin.grade-release` | `/admin/grade-release` | 成绩发布 | `admin-grade-release` | `academic.grade.lock` + `academic.grade.publish` + `teaching.offering.manage` |
 | `admin.registrations` | `/admin/registrations` | 注册申请审核 | `admin-registrations` | `identity.request.review` |

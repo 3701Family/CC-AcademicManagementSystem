@@ -176,7 +176,7 @@ export async function render(ctx) {
         numberField("结束周", "end_week", { min: 1, max: 60, default: 16, validate: (value, { raw }) => (Number(value) >= Number(raw.start_week) ? "" : "结束周不能早于开始周") }),
         { ...selectField("排课类型", "schedule_type", SCHEDULE_TYPES, { placeholder: false, default: "lecture" }), span: "all" },
       ],
-      intro: html`<div class="callout">${icon("info", 16)}<div>排课提交后，后端会校验教室与教师在该时间段的冲突；如存在冲突会保留表单并说明原因。</div></div>`,
+      intro: html`<div class="callout">${icon("info", 16)}<div>排课提交后，后端会校验教室与教师在该时间段的冲突；如存在冲突会保留表单并说明原因。教学任务优先：新排课与已有教室预约（待审核或已通过）冲突时，系统会自动取消这些预约。</div></div>`,
       submitText: "保存排课",
       onSubmit: async (values) =>
         app.api.call("admin", "create_schedule", {
@@ -191,7 +191,13 @@ export async function render(ctx) {
         }),
     });
     if (result) {
-      toast.operation(result, "排课添加成功");
+      const cancelledReservations = Number(result?.data?.cancelled_reservations ?? 0);
+      if (cancelledReservations > 0) {
+        const audit = result?.audit_id ? ` · 审计编号 #${result.audit_id}` : "";
+        toast.success("排课添加成功", `已自动取消 ${cancelledReservations} 条冲突的教室预约${audit}`);
+      } else {
+        toast.operation(result, "排课添加成功");
+      }
       await load(true);
     }
   });

@@ -88,6 +88,16 @@ class SchemaManager:
                 ("schema.version", str(SCHEMA_VERSION)),
             )
         elif str(row["meta_value"]) != str(SCHEMA_VERSION):
+            # schema 2 只新增了独立表（class_course_assignment、classroom_reservation），
+            # 没有修改旧表结构；initialize 已先执行 CREATE TABLE IF NOT EXISTS，
+            # 因此既有 schema 1 数据库可以原地安全升级。
+            if str(row["meta_value"]) == "1" and SCHEMA_VERSION == 2:
+                uow.execute(
+                    "UPDATE schema_meta SET meta_value = $1, updated_at = CURRENT_TIMESTAMP "
+                    "WHERE meta_key = $2",
+                    (str(SCHEMA_VERSION), "schema.version"),
+                )
+                return
             raise ServiceUnavailableError(
                 "数据库字典版本不受支持",
                 {

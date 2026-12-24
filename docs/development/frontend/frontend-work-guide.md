@@ -26,6 +26,20 @@ python -m desktop.frontend_main --api-url http://127.0.0.1:8080   # 独立前端
 
 依赖与版本见根 `requirements.txt` 和根 README。主题/密度/窗口几何在后端传入的 `ConfigStore` 与 WebView storage 持久化；改了 Python 侧配置注入，要重启进程，不是刷新页面就能生效。
 
+### 启用 AI 总结（默认关闭）
+
+AI 默认关闭，调用 `student/teacher/counselor.ai_summary` 会返回 503“AI 总结功能未启用”，前端表单会保留并显示该错误。要联调 AI，在**启动后端进程之前**给进程环境设置以下变量，再启动 `python -m desktop.main` 或 `python -m desktop.backend_main`（参数与模型说明见 [special-features.md](../../special-features.md)）：
+
+```powershell
+$env:ACADEMIC_AI_ENABLED = "true"
+$env:ACADEMIC_AI_BASE_URL = "https://your-openai-compatible-host/v1"
+$env:ACADEMIC_AI_API_KEY = "不要提交到仓库"
+$env:ACADEMIC_AI_MODEL = "your-model"
+python -m desktop.main
+```
+
+v1.1.0 的 `desktop/backend_runtime.py` 已把 `ACADEMIC_AI_*` 透传进 `AppConfig`（之前一体化和独立后端的手工 AppConfig 漏了这些字段，导致设置了环境变量仍显示未启用）。改这些环境变量要重启进程；不要在页面代码里存/打印 API key。没有真实模型时，可用本地 OpenAI 兼容 mock 服务联调成功/失败/空返回路径。
+
 ### 打包
 
 ```powershell
@@ -34,7 +48,7 @@ python -m scripts.build_desktop
 
 产物 `build/AcademicManagementSystem`、`build/AcademicFrontend`、`build/AcademicBackend`（onedir）。前端资源随 PyInstaller `datas` 复制到 `_internal/frontend`；只改 `frontend/` 不会更新已有 exe。发布包必须整文件夹分发（exe + `_internal`）。
 
-**本机验收提醒**：在 DSH 的 Low integrity 工作区（例如 `D:\database\...`）里直接运行 `.exe`，会在前端 JS 开始前就因 pythonnet 无法加载而失败。请把发布 zip 解压到工作区外的普通目录（如 `D:\AcademicManagementSystem-v1.0.2`）再运行；源码开发时浏览器模式不受这个问题影响。详见 §7。
+**本机验收提醒**：在 DSH 的 Low integrity 工作区（例如 `D:\database\...`）里直接运行 `.exe`，会在前端 JS 开始前就因 pythonnet 无法加载而失败。请把发布 zip 解压到工作区外的普通目录（如 `D:\AcademicManagementSystem-v1.1.0`）再运行；源码开发时浏览器模式不受这个问题影响。详见 §7。
 
 ## 2. 加一条页面 / 路由的标准流程
 
@@ -158,7 +172,7 @@ export async function render(ctx) {
 
 ## 4. 添加一个报表页
 
-1. 新建 `pages/reporting/<name>.js`，写 `config(facade)` 并同时导出 `render` / `renderAdmin`（如果需要管理端别名），可照抄 [top-courses.js](../../frontend/js/pages/reporting/top-courses.js)。
+1. 新建 `pages/reporting/<name>.js`，写 `config(facade)` 并同时导出 `render` / `renderAdmin`（如果需要管理端别名），可照抄 [top-courses.js](../../../frontend/js/pages/reporting/top-courses.js)。
 2. `renderReportPage` 的 config 关键键：
 
 | 键 | 用途 |
@@ -193,6 +207,8 @@ export async function render(ctx) {
 
 只通过 `html` 模板插入后端数据，不要手动拼字符串再 `innerHTML`。需要渲染嵌套 `html` 用 `${...}`；只有完全可信的应用自造片段才 `raw()`。`renderDataTable` 的 `column.render` 返回 `html`/字符串都可以，但后端字段必须经表达式自动转义。
 
+**坑（v1.1.0 修复）**：不要写 `renderHtml(\`... ${icon(...)} ...\`)`（普通模板字符串）。`renderHtml` 会把普通字符串整体转义；`icon()` 的 `SafeHtml` 在普通模板里先变成 SVG 文本，转义后就会显示源代码。`chart-card.js` 的 `renderEmpty()` 曾因此让“暂无可视化成绩”等图表空态显示 `<svg ...>` 源码，已改成 `renderHtml(html\`...\`)`。所有模板插值都用 `html` 标签。
+
 ### 6.2 弹层、表单与维护模式
 
 - 用 `openFormDialog` / `confirmAction` / `openDrawer` 而不是自己造 modal；它们提供焦点陷阱、Escape、遮罩与可访问性。
@@ -213,6 +229,7 @@ export async function render(ctx) {
 - `buildLineOption`/`buildHeatmapOption` 是未接 UI 的工厂，可在新增 mode 时再用（要同时改 chart-card 的 `modeMeta` 和 render 逻辑，并验证主题/销毁）。
 - 图表的数据与表格数据来自同一数组；如果图表只展示 Top 8，点击定位需用 `clickRows`/对应映射，否则 `onItemClick` 的 `params.dataIndex` 会错位。
 - 修改主题色请改 CSS 变量（`tokens.css`/`themes.css`），图表配色自动更新；不要在 option 里硬编码浅色。
+- 空态也会插入 `icon()`；`empty` / `emptyTitle` / `emptyDescription` 仍走同一个 `renderEmpty` 模板。v1.1.0 修掉了空态图标被转义的问题，改这块时务必用无数据的真实页面（例如没有已发布成绩的学生工作台）验证 `.state-icon svg` 正常渲染且文本不含 `<svg`。
 
 ## 7. 桌面桥与构建注意
 
@@ -254,6 +271,7 @@ python -m unittest discover -s academic_http/tests -p "test_*.py" -v
 | `test_frontend_gui.py` | 独立前端 exe（连接开发网关）；登录、CSV 页面等。需要外部后端/网关先启动。 |
 | `test_backend_exe.py` | 独立后端 exe 的 health、路由、CSV；不是前端 UI 测试。 |
 | `check_csv_ui.py` | 浏览器模式 Playwright：CSV 页面；需要开发网关 + 静态服务器。 |
+| `check_special_features_ui.py` | v1.1.0 浏览器模式 Playwright（外部开发脚本）：用 fresh 临时 DB + 本地 mock OpenAI 兼容服务，走管理员行政班课程分配、ZIP 批量导入、学生无成绩图表空态、三角色 AI 总结、学生预约→管理员批准→学生取消。需要本地源码后端、静态服务器；不是仓库内测试套件。 |
 | `test_doc_examples.py` | 从 `docs/csv-template-guide.md` 抽 15 个示例逐数据集调用真实后端；验证 15/15、20 行全部 created、error_rows=0，offerings 完整导出回导 skipped=1/errors=0。 |
 | `test_selector_gui.py` / `test_unlabeled_default_launch.py` | pythonnet runtime 选择/外部目录默认启动探索脚本，非正式测试套件。 |
 | `check_reporting.py`、`check_counselor.py`、`check_system.py`（历史） | 早期浏览器走查脚本；以当前代码为准，不保证仍可直接运行。 |
@@ -267,6 +285,8 @@ python -m unittest discover -s academic_http/tests -p "test_*.py" -v
 - **v1.0.2 官方整合包**从 `build/...` 的 zip 解压到工作区外 `D:\AcademicManagementSystem-v1.0.2\AcademicManagementSystem`，**不设置任何 `ACADEMIC_*` / `PYTHONNET_*` 环境变量**（仅设 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` debug 端口用于自动化，不影响启动逻辑），结果：`application data directory: C:\Users\cljsama\AppData\Local\AcademicManagementSystem`；`desktop.clr using bundled pythonnet runtime at D:\AcademicManagementSystem-v1.0.2\...\_internal\pythonnet\runtime`；真实窗口「学业管理系统」；CDP 读取到 `#/setup` 的 `#setup-title` 文案「初始化系统管理员」；关闭退出码 0。
 - 同包放在 `D:\database\...\build\AcademicManagementSystem`（DSH 工作区）仍然失败：`Failed to resolve Python.Runtime.Loader.Initialize from ...\data\runtime\pythonnet\runtime\Python.Runtime.dll`。根因是 Low integrity label 导致 .NET Zone=Internet（`Zone.CreateFromUrl` 实测），不是前端路由/静态服务器问题。
 - v1.0.2 之前用 `ACADEMIC_*` 覆盖变量运行的旧 GUI 测试**不能算作默认启动验收**；这是已经犯过的错，不要再复述为“已验证”。
+- **v1.1.0（源码后端 + 浏览器模式）**：fresh 临时 app data 启动 `desktop.backend_main`，本地 mock AI 提供 `/v1/chat/completions`；真实 WKGDB。已走通：学生工作台空态 `.state-icon svg` 数量 1 且空态文本不含 `<svg`；学生/教师/辅导员三种 AI 总结均打开结果抽屉（3 次 mock 请求）；学生查询可用教室→整间活动预约待审核→管理员填备注批准（状态“已通过”）→学生取消（“已取消”）；管理员分配行政班课程新选课 1 人；CSV 页上传含 `colleges.csv` + `notes.txt` 的 ZIP，显示逐文件结果与 ignored 文件，并用 API 核对学院已创建。控制台 pageerror=0（四角色页面）。
+- **v1.1.0 打包版**：① 把 `build/` 三个目录复制到普通目录 `D:\AcademicManagementSystem-v1.1.0`；用打包的 `AcademicBackend.exe`（临时 `ACADEMIC_APP_DATA_DIR` + 本地 mock AI 环境）配合打包的 `_internal/frontend` 静态资源在浏览器模式重跑同一套端到端脚本，全部通过、四角色 pageerror=0（这一步用了 ACADEMIC_* 环境，只用于功能验收，不作为默认启动证据）。② 一体化 `AcademicManagementSystem.exe` 从该普通目录**未设置任何 `ACADEMIC_*` / `PYTHONNET_*` 覆盖**启动（仅临时设 `LOCALAPPDATA` 到隔离目录 `D:\AcademicManagementSystem-v1.1.0\clean-localappdata` 与 WebView2 remote-debugging 参数）：日志显示 `desktop.clr using bundled pythonnet runtime at D:\AcademicManagementSystem-v1.1.0\AcademicManagementSystem\_internal\pythonnet\runtime`；真实窗口「学业管理系统」出现；首次进入 `#/setup` 显示「初始化系统管理员」；CDP 读到 `app.config.version="1.1.0"`、`mode="combined"`，四个新页面 JS 模块均 HTTP 200，打包 routes 包含新路由；正常关窗后进程退出码 0。没有修改实际 `%LOCALAPPDATA%` 里的用户数据。
 
 <a id="acceptance-checklist"></a>
 
@@ -283,6 +303,9 @@ python -m unittest discover -s academic_http/tests -p "test_*.py" -v
 - [ ] 空数据、无当前学期、无权限、网络不可用；筛选/分页恢复；分页超出时回到有效页。
 - [ ] 改动 `routes.js`/`page-loader.js`/`menu.js` 三者一致；`ctx.setQuery` 的 key 与筛选字段一致。
 - [ ] 改 CSV/导出时，桌面保存与浏览器下载都验证；中文逗号/引号/BOM/文件名正确；CSV 错误行号显示。
+- [ ] 改 AI 总结时，确认 `ACADEMIC_AI_ENABLED=false` 的 503 在表单里可见；开启（或 mock）时 summary 以纯文本/pre-wrap 显示，不走 HTML；三种角色入口都可用，管理员菜单不出现入口。
+- [ ] 改教室预约/行政班分配时，确认只有可用教室有申请按钮、整间/按座的 seat 值合法、弹窗内重试复用同一个幂等 key、审核后 reload、排课自动取消提示读取的是 `data.cancelled_reservations`；分配结果展示 assigned/existing。
+- [ ] 改 ZIP 导入时，确认逐文件状态（completed/completed_with_errors/failed）、failed 的 `result:null` 不崩、ignored_files 可见、整包 ValidationError 用 toast 显示、成功/失败都不会让数据库假装回滚。
 - [ ] 若改公共样式，至少检查浅/深主题、normal/compact 密度、1080px 以下侧栏、表格窄屏；尊重 `prefers-reduced-motion`。
 - [ ] `git diff --check`、静态语法加载（浏览器实际 import 所有改动模块）；更新相应 docs。
 
@@ -292,13 +315,13 @@ python -m unittest discover -s academic_http/tests -p "test_*.py" -v
 
 以下是当前真实状态/坑，不是“看起来没 bug”。接手后按优先级处理或至少告知使用者。
 
-1. **“所有类型一起导入”未实现**：`csv-transfer.js` 一次只能选一个 CSV 文件/一个数据集；15 个模板必须逐个导入（推荐顺序已在填写指南）。用户已提出“所有类型一起导入”的期望，但尚未确定产品形态（多选文件按文件名识别？一个 ZIP 含 15 个 CSV？模板 bundle 下载？部分失败如何展示与回滚？）。这是待确认需求，不要宣称有该功能。实现时注意依赖顺序 `colleges→majors→classes→persons→accounts→counselors/teachers/students→courses→prerequisites→semesters→classrooms→offerings→offering_teachers→schedules`；复用现有 `csvUpload`/`import_csv`，因后端是逐文件/逐行非事务，前端要明确展示每个数据集的成功/跳过/错误，不能假装原子回滚。
+1. **ZIP 批量导入已实现（v1.1.0），但仍有边界**：页面顶部 ZIP 卡片把多个 `<dataset>.csv` 一次提交到 `POST /api/csv/import-archive`，固定按依赖顺序 `colleges→majors→classes→persons→accounts→counselors/teachers/students→courses→prerequisites→semesters→classrooms→offerings→offering_teachers→schedules` 处理；逐文件展示 `completed/completed_with_errors/failed`、行错误和 ignored_files。**不是全局事务**，前面成功不会回滚；ZIP 不能含同数据集多个 CSV；整包最多 256 条目、单个 CSV 解压 16MiB、CSV 总解压 64MiB，HTTP 默认请求体上限 1MB（可 `--max-body-bytes` 调大）；没有“下载全部模板 ZIP”按钮，单数据集面板仍保留。不要把图片/隐藏文件/大小写重复文件或任意非规范文件名当成一定可用。
 2. **Low integrity 工作区导致桌面 .NET 失败**：见 §8.3/根 README。产品前端无法修复；发布包应解压到普通文件夹。工作区内直接运行仍会失败；v1.0.2 的 `select_desktop_runtime` 在本地工作区也找不到可加载路径（C: 候选受 DSH 权限限制）。不要把它误诊成 `config.js` 或数据目录问题。
 3. **没有前端自动化测试 / CI**：见 §8.1-8.2；现有验证脚本在仓库外。修改后别只靠“我读了一遍”；至少实际加载页面。Node/浏览器测试可后续补。
 4. **报表导出任务权限不一致**：`reporting.exports`/`admin.reports.exports` 守卫 `reporting.view`，但 `system.list_export_tasks` 后端要求 `system.export.manage`。给 role 只授 `reporting.view` 时页面会报无权限；要么授予两个权限，要么后续调整（未改）。
 5. **健康状态不是实时全局轮询**：`refreshHealth` 只在启动、手动点健康 pill、服务页重试、维护恢复等时机调用；`onHealthUnavailable` 钩子被赋值但 `ApiClient.#notifyFailure` 从没调用（只有 `onUnauthorized`）。普通页面接口的 503/超时不会自动把 topbar 切到不可用，`handlePageError` 只在页面渲染阶段捕获 `unavailable`。需要时请显式 `refreshHealth()` 或把健康事件纳入 API 失败处理。
 6. **事件预留但无监听**：`DATA_INVALIDATED` 目前没人消费（写操作成功已经 `cache.clear()`；页面需要自己重读）；`TASK_UPDATED` 仅任务抽屉监听。不要假设事件会自动更新 UI。
-7. **图表工厂/标签**：`buildLineOption`、`buildHeatmapOption` 目前无 UI 使用；`createChartCard` 只支持 `bar/pie/table`，没有 `line/heatmap`。`data-write-allow` 标记在 app 的全局拦截里有判断，但目前没有页面使用它（现有维护操作用 `allowInMaintenance` 或 `mode` 判断）。侧栏底部版本号写死 `v1.0`，不跟 `APP_VERSION` 同步（仅装饰）。
+7. **图表工厂/标签**：`buildLineOption`、`buildHeatmapOption` 目前无 UI 使用；`createChartCard` 只支持 `bar/pie/table`，没有 `line/heatmap`。`data-write-allow` 标记在 app 的全局拦截里有判断，但目前没有页面使用它（现有维护操作用 `allowInMaintenance` 或 `mode` 判断）。侧栏底部版本号已改为读取注入的 `app.config.version`（浏览器模式回退 `1.1.0`）。
 8. **路由元数据的说明字段未参与守卫**：`public/requiresAuth/readOnly/needsSemester` 目前是描述性的；守卫实际按 name/session 判断，写入拦截实际按 `data-write`。新增路由别只填 `readOnly:true` 期待写保护；也不依赖 `needsSemester` 自动处理空学期。
 9. **`setup` 只在 pywebview 可用**：浏览器无法做首次初始化；独立前端/独立后端需要预先初始化管理员（独立后端首次运行会生成凭据）。`setup` 路由本身无守卫，页面内部检测桥。
 10. **独立前端导出/查看路径**：报表导出由后端生成，文件在后端主机；独立前端页面隐藏“打开所在文件夹”。跨机共享需要自己安排文件传输。

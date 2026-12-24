@@ -5,6 +5,7 @@ import { toast } from "../../components/toast.js";
 import { confirmAction } from "../../components/confirm-dialog.js";
 import { renderErrorPanel } from "../../components/error-state.js";
 import { tableSkeleton } from "../../components/skeleton.js";
+import { badge } from "../../components/status-badge.js";
 import { saveTextFile } from "../../core/desktop.js";
 
 const MODE_LABELS = {
@@ -83,6 +84,79 @@ function renderImportResult(result, datasets) {
   `;
 }
 
+function archiveStatusBadge(status) {
+  if (status === "completed") return badge("已完成", "success", { noDot: true });
+  if (status === "completed_with_errors") return badge("完成（有行错误）", "warning", { noDot: true });
+  if (status === "failed") return badge("文件失败", "danger", { noDot: true });
+  return badge(status || "—", "neutral", { noDot: true });
+}
+
+function renderArchiveResult(result, datasets) {
+  const files = result?.files || [];
+  const ignored = result?.ignored_files || [];
+  const hasProblems = Number(result?.failed_files || 0) > 0 || Number(result?.error_rows || 0) > 0;
+  return html`
+    <section class="card" data-csv-archive-result>
+      <div class="card-header">
+        <div>
+          <div class="card-title">ZIP 批量导入结果</div>
+          <div class="card-subtitle">${modeLabel(result.mode)} · 按数据集依赖顺序逐个导入，不做全局事务回滚</div>
+        </div>
+        <span class="badge ${hasProblems ? "warning" : "success"} no-dot">${hasProblems ? "部分成功 / 有错误" : "全部成功"}</span>
+      </div>
+      <div class="card-body stack" style="gap:12px">
+        <div class="stat-strip">
+          <div><span>完成文件</span><strong>${formatNumber(result.completed_files)} / ${formatNumber(result.total_files)}</strong></div>
+          <div><span>文件失败</span><strong style="color:${Number(result.failed_files) ? "var(--danger)" : "inherit"}">${formatNumber(result.failed_files)}</strong></div>
+          <div><span>新建行</span><strong style="color:var(--success)">${formatNumber(result.created_rows)}</strong></div>
+          <div><span>错误行</span><strong style="color:${Number(result.error_rows) ? "var(--danger)" : "inherit"}">${formatNumber(result.error_rows)}</strong></div>
+        </div>
+        <div class="text-small text-2">
+          共读取 ${formatNumber(result.total_rows)} 行，跳过 ${formatNumber(result.skipped_rows)} 行。文件级失败（如缺少必填列、空 CSV、非 UTF-8）不纳入行数统计；前面的成功行不会回滚。
+        </div>
+        ${ignored.length
+          ? html`<div class="callout">${icon("info", 16)}<div><strong>已忽略 ${ignored.length} 个非 CSV / 元数据文件：</strong><span class="mono">${ignored.join("、")}</span></div></div>`
+          : ""}
+        <div class="stack">
+          ${files.map((item) => {
+            const dataset = datasets.find((entry) => entry.name === item.dataset);
+            const fileResult = item.result;
+            const errors = fileResult?.errors || [];
+            return html`
+              <article class="card" data-csv-archive-file-card style="box-shadow:none">
+                <div class="card-header">
+                  <div>
+                    <div class="card-title">${dataset?.title || item.dataset || item.file_name} <span class="tag mono">${item.dataset || "未识别"}</span></div>
+                    <div class="card-subtitle mono">${item.file_name}</div>
+                  </div>
+                  ${archiveStatusBadge(item.status)}
+                </div>
+                <div class="card-body stack" style="gap:8px">
+                  ${item.status === "failed"
+                    ? html`<div class="callout warning">${icon("warning", 16)}<div><strong>${item.error_code || "文件失败"}：</strong>${item.error || "该文件无法导入"}</div></div>`
+                    : html`
+                        <div class="text-small text-2">
+                          新建 <strong>${formatNumber(fileResult?.created_rows ?? 0)}</strong> 行 · 跳过 <strong>${formatNumber(fileResult?.skipped_rows ?? 0)}</strong> 行 · 错误 <strong>${formatNumber(fileResult?.error_rows ?? 0)}</strong> 行
+                        </div>
+                        ${errors.length
+                          ? html`
+                              <div class="text-small">
+                                ${errors.slice(0, 20).map((error) => html`<div>CSV 行 ${error.row ?? "—"} · <span class="mono">${error.field || "—"}</span> · ${error.message || "导入失败"}</div>`)}
+                                ${errors.length > 20 || fileResult?.errors_truncated ? html`<div class="muted">仅显示前 20 条；该文件共返回 ${formatNumber(errors.length)} 条错误明细${fileResult?.errors_truncated ? "（后端已截断）" : ""}。</div>` : ""}
+                              </div>
+                            `
+                          : html`<div class="callout success">${icon("check-circle", 16)}<div>该文件已成功处理。</div></div>`}
+                      `}
+                </div>
+              </article>
+            `;
+          })}
+        </div>
+      </div>
+    </section>
+  `;
+}
+
 export async function render(ctx) {
   const { app } = ctx;
   const state = {
@@ -91,8 +165,16 @@ export async function render(ctx) {
     drafts: new Map(),
     busy: false,
   };
+  const archiveState = {
+    fileName: null,
+    fileSize: 0,
+    fileBytes: null,
+    mode: "skip_existing",
+    result: null,
+  };
   let detailHost = null;
   let datasetHost = null;
+  let archiveHost = null;
 
   const root = document.createElement("div");
   root.className = "stack";
@@ -101,7 +183,7 @@ export async function render(ctx) {
       <div class="page-head-main">
         <span class="eyebrow">Data exchange</span>
         <h1 class="page-title">CSV 导入导出</h1>
-        <p class="page-desc">按数据集批量导出或导入管理员维护的基础数据。导入只创建新记录，不会更新已有记录；支持重复记录跳过或报错，并返回带 CSV 行号的逐行错误结果。</p>
+        <p class="page-desc">按数据集批量导出或导入管理员维护的基础数据，也可以把多个 CSV 放进同一个 ZIP 一次导入。导入只创建新记录，不会更新已有记录；支持重复记录跳过或报错，并返回带 CSV 行号的逐行错误结果。</p>
       </div>
       <div class="page-actions">
         <button class="btn btn-secondary" type="button" data-csv-audit>${icon("list", 15)}查看审计</button>
@@ -233,8 +315,147 @@ export async function render(ctx) {
     `);
   }
 
+  function renderArchivePanel() {
+    if (!archiveHost) return;
+    archiveHost.innerHTML = renderHtml(html`
+      <section class="card" data-csv-archive-card>
+        <div class="card-header">
+          <div>
+            <div class="card-title">ZIP 批量导入 <span class="tag">一次导入多个数据集</span></div>
+            <div class="card-subtitle">把多个 CSV 文件放进同一个 ZIP 一次提交；后端按依赖顺序逐个导入，并返回逐文件结果</div>
+          </div>
+          <span class="badge info no-dot">支持全部 15 种数据集</span>
+        </div>
+        <div class="card-body stack" style="gap:12px">
+          <div class="callout">
+            ${icon("info", 16)}
+            <div>
+              <strong>文件名决定数据集：</strong>使用 <span class="mono">students.csv</span>、<span class="mono">offering_teachers.csv</span> 等规范名，或系统导出的 <span class="mono">students-20261224-120000.csv</span>、模板 <span class="mono">Teachers-template.csv</span>。CSV 可放在 ZIP 根目录或任意子目录；同一数据集只能出现一个 CSV（不区分大小写）。非 CSV、隐藏文件和 <span class="mono">__MACOSX/</span> 会被忽略；也可只放部分数据集。缺失父表时，依赖它的行会逐行报错。
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="csv-archive-file">ZIP 压缩包</label>
+              <label class="csv-dropzone" for="csv-archive-file">
+                <span class="csv-dropzone-icon">${icon("layers", 20)}</span>
+                <span class="csv-dropzone-text">
+                  <strong>${archiveState.fileName || "选择 ZIP 文件"}</strong>
+                  <span>${archiveState.fileName ? `${formatBytes(archiveState.fileSize)} · 点击重新选择 ZIP` : "仅支持 .zip；可包含多个 CSV 数据集"}</span>
+                </span>
+                <input class="sr-only" id="csv-archive-file" type="file" accept=".zip,application/zip" data-csv-archive-file />
+              </label>
+            </div>
+            <div class="field">
+              <label for="csv-archive-mode">重复记录处理</label>
+              <select class="select" id="csv-archive-mode" data-csv-archive-mode>
+                <option value="skip_existing" ${archiveState.mode === "skip_existing" ? "selected" : ""}>跳过已存在（skip_existing）</option>
+                <option value="fail_existing" ${archiveState.mode === "fail_existing" ? "selected" : ""}>已存在记为错误（fail_existing）</option>
+              </select>
+              <div class="field-hint">两种模式都不会更新已有记录；只影响重复记录是跳过还是记为错误行。</div>
+            </div>
+          </div>
+          <div class="callout warning">
+            ${icon("warning", 16)}
+            <div>ZIP 导入不是全局事务：文件或行失败不会回滚此前成功的行/文件。建议导入前先做冷备；成功后再到业务页面核对数据。安全上限：最多 256 个条目，单个 CSV 解压后 16 MiB，全部 CSV 共 64 MiB；ZIP 本身还受当前服务请求体上限（约 ${formatBytes(Number(app.state.health?.data?.limits?.max_request_bytes || 0) || 1024 * 1024)}）约束。</div>
+          </div>
+          <div class="flex wrap gap-12" style="align-items:center">
+            <button class="btn btn-primary" type="button" data-csv-archive-import data-write>${icon("upload", 15)}开始批量导入</button>
+            <span class="text-small muted">系统自动按 学院 → 专业 → … → 排课 的依赖顺序处理，无需手动调整 ZIP 内顺序。</span>
+          </div>
+          ${archiveState.result ? renderArchiveResult(archiveState.result, state.datasets) : ""}
+        </div>
+      </section>
+    `);
+    const fileInput = archiveHost.querySelector("[data-csv-archive-file]");
+    const modeSelect = archiveHost.querySelector("[data-csv-archive-mode]");
+    const importButton = archiveHost.querySelector("[data-csv-archive-import]");
+    modeSelect?.addEventListener("change", () => {
+      archiveState.mode = modeSelect.value;
+    });
+    fileInput?.addEventListener("change", async () => {
+      const file = fileInput.files?.[0];
+      archiveState.fileName = null;
+      archiveState.fileSize = 0;
+      archiveState.fileBytes = null;
+      archiveState.result = null;
+      if (!file) {
+        renderArchivePanel();
+        return;
+      }
+      if (!file.name.toLowerCase().endsWith(".zip")) {
+        toast.error("请选择 ZIP 压缩包", "只支持 .zip 格式；请把需要导入的多个 CSV 打包成一个 ZIP。");
+        renderArchivePanel();
+        return;
+      }
+      try {
+        archiveState.fileBytes = await file.arrayBuffer();
+        archiveState.fileName = file.name;
+        archiveState.fileSize = file.size;
+        const limit = Number(app.state.health?.data?.limits?.max_request_bytes || 0);
+        if (limit > 0 && file.size > limit) {
+          toast.warning("ZIP 可能超过请求体上限", `文件 ${formatBytes(file.size)}，当前服务请求体上限约 ${formatBytes(limit)}；请精简文件或由后端调大 --max-body-bytes。`);
+        }
+        renderArchivePanel();
+      } catch {
+        archiveState.fileBytes = null;
+        archiveState.fileName = null;
+        archiveState.fileSize = 0;
+        toast.error("ZIP 文件读取失败", "请确认文件没有被占用、损坏，然后再选择一次。");
+        renderArchivePanel();
+      }
+    });
+    importButton?.addEventListener("click", async () => {
+      if (state.busy) return;
+      if (!archiveState.fileBytes || !archiveState.fileName) {
+        toast.warning("还没有可导入的 ZIP 压缩包", "请先选择一个 .zip 文件。");
+        return;
+      }
+      const mode = modeSelect?.value || archiveState.mode || "skip_existing";
+      archiveState.mode = mode;
+      const confirmed = await confirmAction({
+        title: "ZIP 批量导入所有数据集？",
+        message: "ZIP 内识别到的 CSV 会按数据集依赖顺序逐个导入。这不是全局事务：文件/行失败不会回滚之前成功的行或已完成的文件；导入前请先备份。",
+        details: html`
+          ZIP：<strong>${archiveState.fileName}</strong>（${formatBytes(archiveState.fileSize)}）<br />
+          重复处理：${modeLabel(mode)}<br />
+          只含部分数据集也可以；但缺失的父级数据可能使依赖行报错。
+        `,
+        confirmText: "开始批量导入",
+        iconName: "upload",
+      });
+      if (!confirmed) return;
+      state.busy = true;
+      importButton.disabled = true;
+      importButton.classList.add("is-loading");
+      try {
+        const result = await app.api.csvUploadArchive(archiveState.fileBytes, { mode });
+        archiveState.result = result;
+        const failedFiles = Number(result?.failed_files || 0);
+        const errorRows = Number(result?.error_rows || 0);
+        if (failedFiles > 0) {
+          toast.warning("ZIP 批量导入完成，但部分文件失败", `完成 ${result.completed_files}/${result.total_files} 个文件，失败 ${failedFiles} 个；新建 ${result.created_rows ?? 0} 行，错误行 ${errorRows}。详情见结果。`);
+        } else if (errorRows > 0) {
+          toast.warning("ZIP 批量导入完成，部分行有错误", `新建 ${result.created_rows ?? 0} 行，跳过 ${result.skipped_rows ?? 0} 行，错误 ${errorRows} 行；详情见结果。`);
+        } else {
+          toast.success("ZIP 批量导入完成", `${result.total_files ?? 0} 个文件全部完成，新建 ${result.created_rows ?? 0} 行，跳过 ${result.skipped_rows ?? 0} 行。`);
+        }
+        renderArchivePanel();
+        archiveHost.querySelector("[data-csv-archive-result]")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (error) {
+        toast.error(error);
+      } finally {
+        state.busy = false;
+        if (importButton.isConnected) {
+          importButton.disabled = false;
+          importButton.classList.remove("is-loading");
+        }
+      }
+    });
+  }
+
   function drawWorkspace() {
     body.innerHTML = renderHtml(html`
+      <div data-csv-archive></div>
       <div class="csv-workspace">
         <div class="stack">
           <section class="card">
@@ -267,6 +488,8 @@ export async function render(ctx) {
     `);
     datasetHost = body.querySelector("[data-csv-dataset-list]");
     detailHost = body.querySelector("[data-csv-detail]");
+    archiveHost = body.querySelector("[data-csv-archive]");
+    renderArchivePanel();
     datasetHost.addEventListener("click", (event) => {
       const button = event.target.closest("[data-csv-dataset]");
       if (!button || state.busy) return;

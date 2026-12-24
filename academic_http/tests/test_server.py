@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import base64
+import io
 import json
 import threading
 import unittest
+import zipfile
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 
@@ -398,6 +401,86 @@ class ServerTestCase(unittest.TestCase):
         )
         self.assertEqual(status, 405)
         self.assertEqual(headers.get("Allow"), "GET")
+
+    @staticmethod
+    def _zip_archive() -> bytes:
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr(
+                "colleges.csv",
+                "college_code,college_name\r\nCS,Computer\r\n",
+            )
+        return buffer.getvalue()
+
+    def test_csv_archive_upload(self) -> None:
+        archive = self._zip_archive()
+        status, _, payload = self.request(
+            "POST",
+            "/api/csv/import-archive?mode=skip_existing",
+            raw=archive,
+            content_type="application/zip",
+            token="admin-token",
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["data"]["mode"], "skip_existing")
+        self.assertEqual(payload["data"]["created_rows"], 1)
+        self.assertEqual(self.backend.admin.last_csv_archive, archive)
+        self.assertEqual(self.backend.admin.last_csv_archive_mode, "skip_existing")
+
+        status, _, payload = self.request(
+            "POST",
+            "/api/csv/import-archive?mode=fail_existing",
+            raw=archive,
+            content_type="application/x-zip-compressed",
+            token="admin-token",
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["data"]["mode"], "fail_existing")
+
+        status, _, payload = self.request(
+            "POST",
+            "/api/csv/import-archive",
+            raw=archive,
+            content_type="application/json",
+            token="admin-token",
+        )
+        self.assertEqual(status, 415)
+        self.assertEqual(payload["error"]["code"], "UNSUPPORTED_MEDIA_TYPE")
+
+    def test_csv_archive_auth_methods_and_generic_route(self) -> None:
+        archive = self._zip_archive()
+        status, _, payload = self.request(
+            "POST",
+            "/api/csv/import-archive",
+            raw=archive,
+            content_type="application/zip",
+        )
+        self.assertEqual(status, 401)
+        self.assertEqual(payload["error"]["code"], "UNAUTHENTICATED")
+
+        status, headers, payload = self.request(
+            "GET", "/api/csv/import-archive", token="admin-token"
+        )
+        self.assertEqual(status, 405)
+        self.assertEqual(headers.get("Allow"), "POST")
+        self.assertEqual(payload["error"]["code"], "METHOD_NOT_ALLOWED")
+
+        status, _, payload = self.request(
+            "POST",
+            "/api/admin/import_csv_archive",
+            {
+                "archive": base64.b64encode(archive).decode("ascii"),
+                "mode": "fail_existing",
+            },
+            token="admin-token",
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["data"]["mode"], "fail_existing")
+        self.assertEqual(self.backend.admin.last_csv_archive, archive)
+        self.assertEqual(
+            payload["data"]["files"][0]["result"]["dataset"], "colleges"
+        )
 
         status, headers, _ = self.request(
             "POST", "/api/csv/export/colleges", {}, token="admin-token"

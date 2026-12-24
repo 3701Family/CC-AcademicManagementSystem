@@ -90,6 +90,66 @@ class TeachingRulesTestCase(unittest.TestCase):
             ).allowed
         )
 
+    def test_classroom_reservation_basic_validation(self) -> None:
+        self.assertTrue(
+            rules.validate_classroom_reservation(
+                weekday=3,
+                week_no=2,
+                start_period=1,
+                end_period=2,
+                requested_seats=4,
+                capacity=6,
+            ).allowed
+        )
+        self.assertFalse(
+            rules.validate_classroom_reservation(
+                weekday=3,
+                week_no=2,
+                start_period=1,
+                end_period=2,
+                requested_seats=0,
+                capacity=6,
+            ).allowed
+        )
+        self.assertFalse(
+            rules.validate_classroom_reservation(
+                weekday=3,
+                week_no=2,
+                start_period=1,
+                end_period=2,
+                requested_seats=7,
+                capacity=6,
+            ).allowed
+        )
+        self.assertFalse(
+            rules.validate_classroom_reservation(
+                weekday=3,
+                week_no=31,
+                start_period=1,
+                end_period=2,
+                requested_seats=1,
+                capacity=6,
+            ).allowed
+        )
+
+    def test_classroom_reservation_transitions(self) -> None:
+        self.assertTrue(
+            rules.can_review_classroom_reservation("pending", "approved").allowed
+        )
+        self.assertTrue(
+            rules.can_review_classroom_reservation("pending", "rejected").allowed
+        )
+        self.assertFalse(
+            rules.can_review_classroom_reservation("approved", "rejected").allowed
+        )
+        self.assertFalse(
+            rules.can_review_classroom_reservation("pending", "cancelled").allowed
+        )
+        self.assertTrue(rules.can_cancel_classroom_reservation("pending").allowed)
+        self.assertTrue(rules.can_cancel_classroom_reservation("approved").allowed)
+        self.assertFalse(rules.can_cancel_classroom_reservation("rejected").allowed)
+        self.assertFalse(rules.can_cancel_classroom_reservation("cancelled").allowed)
+
 
 if __name__ == "__main__":
     unittest.main()

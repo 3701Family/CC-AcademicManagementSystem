@@ -482,6 +482,9 @@ _DATASETS: dict[str, _DatasetSpec] = {
     ),
 }
 
+# 单表导入与压缩包批量导入共用的依赖顺序（父表在前）。
+CSV_DATASET_ORDER: tuple[str, ...] = tuple(_DATASETS)
+
 _IMPORT_MODES = {"skip_existing", "fail_existing"}
 _MAX_ERRORS = 1000
 _HEADER_SEPARATOR = re.compile(r"[\s-]+")
