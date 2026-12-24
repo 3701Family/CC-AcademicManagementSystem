@@ -7,6 +7,9 @@ from academic_backend.infrastructure.db_adapter.client import DbHealth
 from academic_backend.interfaces.dto.academic import EnrollRequest, EnterGradesRequest
 from academic_backend.interfaces.dto.common import OperationResult
 from academic_backend.interfaces.dto.data_transfer import (
+    CsvArchiveFileResultDTO,
+    CsvArchiveImportRequest,
+    CsvArchiveImportResultDTO,
     CsvDatasetDTO,
     CsvExportDTO,
     CsvExportRequest,
@@ -104,6 +107,10 @@ class FakeAuthFacade:
 
 
 class FakeAdminFacade:
+    def __init__(self) -> None:
+        self.last_csv_archive: bytes | None = None
+        self.last_csv_archive_mode: str | None = None
+
     @staticmethod
     def _require_admin(token: str) -> None:
         if _subject(token)["username"] != "admin":
@@ -179,6 +186,41 @@ class FakeAdminFacade:
             skipped_rows=0,
             error_rows=0,
             errors=(),
+        )
+
+    def import_csv_archive(
+        self, token: str, request: CsvArchiveImportRequest
+    ) -> CsvArchiveImportResultDTO:
+        self._require_admin(token)
+        self.last_csv_archive = request.archive
+        self.last_csv_archive_mode = request.mode
+        single = CsvImportResultDTO(
+            dataset="colleges",
+            mode=request.mode,
+            total_rows=1,
+            created_rows=1,
+            skipped_rows=0,
+            error_rows=0,
+            errors=(),
+        )
+        return CsvArchiveImportResultDTO(
+            mode=request.mode,
+            total_files=1,
+            completed_files=1,
+            failed_files=0,
+            total_rows=1,
+            created_rows=1,
+            skipped_rows=0,
+            error_rows=0,
+            files=(
+                CsvArchiveFileResultDTO(
+                    file_name="colleges.csv",
+                    dataset="colleges",
+                    status="completed",
+                    result=single,
+                ),
+            ),
+            audit_id=99,
         )
 
     def get_person(self, token: str, person_id: int) -> PersonDTO:

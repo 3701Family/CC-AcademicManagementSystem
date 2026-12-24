@@ -78,7 +78,7 @@ create_backend(config=None)
             AuthService, AdminService, OrganizationAdminService,
             TeachingAdminService, AcademicAdminService, StudentService,
             TeacherService, ReportingService, CounselorService,
-            BackupService, SystemService, CsvTransferService
+            BackupService, SystemService, CsvTransferService, CsvArchiveImportService
        5. 构造 7 个 Facade：auth/admin/student/teacher/counselor/reporting/system
        6. EmbeddedWkgDb(config).ensure_started()
        7. 失败时关闭 DB 客户端并抛出；成功后可 initialize_database()

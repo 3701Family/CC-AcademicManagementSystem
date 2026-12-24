@@ -35,10 +35,10 @@ WkgDbClient（HTTP 适配器）→ WKGDB HTTP/API v2 → 内嵌或外部 WKGDB
 | --- | ---: |
 | 数据库表 | 36（含 `schema_meta`） |
 | 对外 Facade | 7 |
-| 对外公开方法 | 128 |
-| AdminFacade 方法 | 79（身份 21、组织 21、教学 23、成绩审批 4、报表 7、CSV 3） |
-| 后端测试方法 | 88 |
-| HTTP 网关测试方法 | 32 |
+| 对外公开方法 | 129 |
+| AdminFacade 方法 | 80（身份 21、组织 21、教学 23、成绩审批 4、报表 7、CSV 4） |
+| 后端测试方法 | 105 |
+| HTTP 网关测试方法 | 35 |
 | 后端运行期第三方 Python 依赖 | 0（标准库 + 内嵌 WKGDB 可执行文件） |
 
 Facade 方法数来自当前 `academic_backend/interfaces/facade/*.py`；测试数为 `test_*.py` 中 `def test_` 的静态统计。完整方法签名、返回 DTO 和参数名以 [api-reference.md](../../api-reference.md) 为准。
@@ -51,7 +51,7 @@ Facade 方法数来自当前 `academic_backend/interfaces/facade/*.py`；测试�
 - **学业过程**：选课/退课（容量、先修、时间窗口、学籍状态、幂等）；成绩录入、提交、锁定、发布；已锁定/已发布成绩的修改申请与审批；课程评价；成绩加权、绩点、及格与统计口径。
 - **查询与报表**：学生/教师课表、班级学生与归属、选课报表、课程饱和度、教师授课与工作量、教室占用、Top N、成绩分段、学业预警、奖学金候选、班级报表、报表导出。
 - **系统运维**：健康与恢复状态、配置字典、规则阈值、导出任务、冷备/校验/恢复、受控清理与清理批次。
-- **数据交换**：15 个管理员基础数据集的 CSV 导出、模板、导入（逐行错误、自然键判重、幂等/部分成功语义）；有 Python Facade、HTTP JSON 与 HTTP 文件上传/下载三条入口。
+- **数据交换**：15 个管理员基础数据集的 CSV 导出、模板、单表导入；另有 ZIP 压缩包批量导入，按数据集依赖顺序逐个解析、返回逐文件结果并带资源上限（逐行错误、自然键判重、部分成功语义）。有 Python Facade、HTTP JSON 与 HTTP 文件上传/下载入口。
 - **运行方式**：Windows x64 内嵌 WKGDB 自动启动/停止与数据保留；可切换外部/远程 WKGDB；独立 `python -m academic_http` 网关；`python -m academic_backend init-db / health / info` 入口。
 
 ## 文档地图
@@ -87,6 +87,7 @@ academic_backend/
     auth/                    登录、登出、当前用户、改密、注册/角色申请
     admin/                   AdminService + OrganizationAdminService + TeachingAdminService
                               + AcademicAdminService + CsvTransferService
+                              + CsvArchiveImportService
     student/                 选课、退课、成绩、评价、课表、归属
     teacher/                 本人教学班、名单、成绩、修改申请、统计
     counselor/               本人负责班级、班级学生、预警、奖学金候选、报表

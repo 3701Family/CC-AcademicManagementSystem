@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from academic_backend.application.admin.academic_service import AcademicAdminService
+from academic_backend.application.admin.csv_archive_service import CsvArchiveImportService
 from academic_backend.application.admin.csv_service import CsvTransferService
 from academic_backend.application.admin.organization_service import OrganizationAdminService
 from academic_backend.application.admin.service import AdminService
@@ -16,6 +17,8 @@ from academic_backend.interfaces.dto.academic import (
 )
 from academic_backend.interfaces.dto.common import OperationResult, PageResult
 from academic_backend.interfaces.dto.data_transfer import (
+    CsvArchiveImportRequest,
+    CsvArchiveImportResultDTO,
     CsvDatasetDTO,
     CsvExportDTO,
     CsvExportRequest,
@@ -126,6 +129,7 @@ class AdminFacade:
         academic_service: AcademicAdminService,
         reporting_service: ReportingService,
         csv_service: CsvTransferService,
+        csv_archive_service: CsvArchiveImportService,
     ) -> None:
         self._service = service
         self._organization = organization_service
@@ -133,6 +137,7 @@ class AdminFacade:
         self._academic = academic_service
         self._reporting = reporting_service
         self._csv = csv_service
+        self._csv_archive = csv_archive_service
 
     # ---------------------------------------------------------------- persons
     def create_person(self, token: str, request: CreatePersonRequest) -> OperationResult:
@@ -440,3 +445,8 @@ class AdminFacade:
 
     def import_csv(self, token: str, request: CsvImportRequest) -> CsvImportResultDTO:
         return self._csv.import_csv(token, request)
+
+    def import_csv_archive(
+        self, token: str, request: CsvArchiveImportRequest
+    ) -> CsvArchiveImportResultDTO:
+        return self._csv_archive.import_csv_archive(token, request)

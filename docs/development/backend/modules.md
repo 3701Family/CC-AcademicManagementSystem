@@ -14,7 +14,7 @@
 | `counselor` | `interfaces/facade/counselor.py` | `list_classes`、`list_class_students`、`class_grade_statistics`、`warning_students`、`scholarship_candidates`、`class_report` |
 | `reporting` | `interfaces/facade/reporting.py` | `enrollment_report`、`course_saturation`、`teacher_teaching_report`、`teacher_workload`、`room_utilization`、`top_courses`、`export_report` |
 | `system` | `interfaces/facade/system.py` | `health`、`recovery_state`、`list_configs`、`set_config`、`list_thresholds`、`set_threshold`、`run_cleanup`、`list_cleanup_batches`、`list_export_tasks`、`trigger_backup`、`list_backups`、`verify_backup`、`restore_backup` |
-| `admin` | `interfaces/facade/admin.py` | 79 个方法，组合 5 个应用服务 + 报表 + CSV；见下文 2.2–2.6。 |
+| `admin` | `interfaces/facade/admin.py` | 80 个方法，组合 5 个应用服务 + 报表 + CSV；见下文 2.2–2.6。 |
 
 Facade 的纪律：
 
@@ -70,11 +70,12 @@ Facade 的纪律：
 - `review_grade_change`：审核已锁定/已发布成绩的修改申请；通过后写回新成绩并保留修改留痕。
 - `list_grade_changes`：分页查询修改申请。
 
-### 2.6 管理：CSV（CsvTransferService）— `application/admin/csv_service.py`
+### 2.6 管理：CSV（CsvTransferService + CsvArchiveImportService）
 
 - `list_datasets`：返回 15 个管理员数据集、列和必填项。
 - `export_csv`：按 `dataset/content/mode` 导出 CSV；支持空模板表头；带 UTF-8 BOM，便于 Excel 打开。
 - `import_csv`：解析、查找自然键和引用、逐行调用现有 admin 用例创建新记录；支持 `skip_existing`（默认）和 `fail_existing`；返回 `created/skipped/error` 等汇总和逐行错误。
+- `import_csv_archive`（`application/admin/csv_archive_service.py`）：解包 ZIP、按数据集依赖顺序逐个调用 `import_csv`；支持大小写不敏感/单数文件别名、子目录、逐文件结果和 `data.csv.archive.import` 汇总审计。未知 CSV 文件名/重复数据集/非法路径/加密/大小超限会在导入前整包拒绝；逐行或单文件失败不撤回前面已成功的文件（非全局事务）。
 - 支持的数据集：`colleges`、`majors`、`classes`、`persons`、`accounts`、`counselors`、`teachers`、`students`、`courses`、`prerequisites`、`semesters`、`classrooms`、`offerings`、`offering_teachers`、`schedules`。
 - **边界**：CSV 只做管理员基础数据；不导入选课/成绩/评价。导入不更新已有记录；行级失败不回滚之前已成功的行（详见 [csv-import-export.md](../../csv-import-export.md)）。自然键和列说明见 [csv-template-guide.md](../../csv-template-guide.md)。
 
@@ -184,7 +185,7 @@ Repository 返回领域 dataclass 或表示行的 dict；不处理 HTTP 或权�
 
 ## 5. interfaces
 
-- `facade/`：7 个门面 + `AdminFacade` 组合。AdminFacade 组合 `AdminService`(身份/审批)、`OrganizationAdminService`、`TeachingAdminService`、`AcademicAdminService`、`ReportingService`、`CsvTransferService`。
+- `facade/`：7 个门面 + `AdminFacade` 组合。AdminFacade 组合 `AdminService`(身份/审批)、`OrganizationAdminService`、`TeachingAdminService`、`AcademicAdminService`、`ReportingService`、`CsvTransferService`、`CsvArchiveImportService`。
 - `dto/`：按域拆分 `academic.py`、`identity.py`、`organization.py`、`teaching.py`、`reporting.py`、`system.py`、`timetable.py`、`data_transfer.py`、`common.py`、`serialize.py`。字段名是 HTTP JSON 的公开契约，重命名/删除会破坏调用方和生成文档。
 - `errors/`：`ErrorCode`、`AppError` 及 `ValidationError`、`AuthenticationError`、`PermissionDeniedError`、`NotFoundError`、`ConflictError`、`BusinessRuleError`、`IdempotencyConflictError`、`DatabaseError`、`ServiceUnavailableError`、`InternalError`。
 - DTO 校验分为 dataclass 字段层（如 `PageRequest` 校验 page≥1）和 business rule 层（domain）；入参类型错误不应靠 HTTP 层单独拦截。
@@ -197,10 +198,10 @@ Repository 返回领域 dataclass 或表示行的 dict；不处理 HTTP 或权�
 | `router.py` | `FacadeRouter`：从 `AcademicBackend` 的 7 个 facade 自动收集方法、参数名/类型目录，校验并调用；所有方法服务列表契约来自 Facade。 |
 | `codec.py` | JSON ↔ DTO：按签名注解构造 dataclass、Enum、date、Decimal、Optional、tuple/list 等。 |
 | `errors.py` | HTTP 层错误码映射和 envelope 构造。 |
-| `tests/` | codec、router、server 的 32 个测试；使用临时 HTTP 服务/假 Facade，不依赖真实数据库。 |
+| `tests/` | codec、router、server 的 35 个测试；使用临时 HTTP 服务/假 Facade，不依赖真实数据库。 |
 
 - 启动：`python -m academic_http --host 127.0.0.1 --port 8080 [--max-body-bytes N]`。
-- 业务网关只调用 Facade；特殊 CSV 文件接口是薄封装，最终仍调用 `admin.export_csv/import_csv/list_csv_datasets`（见 [http-api.md](../../http-api.md)）。
+- 业务网关只调用 Facade；特殊 CSV 文件接口是薄封装，最终仍调用 `admin.export_csv/import_csv/import_csv_archive/list_csv_datasets`（见 [http-api.md](../../http-api.md)）。
 - CORS 只为 loopback 的 dev Origin 允许跨域请求；不要把它直接当公开互联网服务暴露，除非另行加固认证、限流、TLS、反向代理和源策略。
 
 ## 7. academic_wkgdb 与 vendor
@@ -214,9 +215,9 @@ Repository 返回领域 dataclass 或表示行的 dict；不处理 HTTP 或权�
 | 层面 | 覆盖 |
 | --- | --- |
 | domain | `tests/domain/test_{academic,identity,organization,teaching,reporting}_rules.py`：纯规则与计算 |
-| application/integration | `tests/integration/test_{academic,identity,organization,teaching,reporting,system,db_access,schema,embedded_database,csv_transfer}.py`：真实 WKGDB 的用例、权限、状态机、CSV、嵌入式生命周期 |
-| infrastructure | `tests/test_db_adapter.py`、`tests/test_backup.py`、`tests/test_skeleton.py` |
-| HTTP | `academic_http/tests/test_{codec,router,server}.py`（路由、编解码、CORS、CSV 文件上传/下载等） |
+| application/integration | `tests/integration/test_{academic,identity,organization,teaching,reporting,system,db_access,schema,embedded_database,csv_transfer,csv_archive}.py`：真实 WKGDB 的用例、权限、状态机、CSV（单表与 ZIP 打包）、嵌入式生命周期 |
+| infrastructure | `tests/test_csv_archive.py`、`tests/test_db_adapter.py`、`tests/test_backup.py`、`tests/test_skeleton.py` |
+| HTTP | `academic_http/tests/test_{codec,router,server}.py`（路由、编解码含 base64→bytes、CORS、CSV 与 ZIP 文件上传/下载等） |
 | 手工主流程 | 见 [testing.md](testing.md)：管理员建账号/开课/排课/开放 → 学生选课 → 教师录成绩/提交 → 管理员锁定/发布 → 学生查成绩 |
 
 对外功能范围以根目录 `README.md` 的“后端概览/文档”和 [api-reference.md](../../api-reference.md) 为准。本手册只介绍后端。

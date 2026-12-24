@@ -89,6 +89,9 @@ class AcademicHttpRequestHandler(BaseHTTPRequestHandler):
                 if action == "import" and dataset is not None:
                     self._handle_csv_import(dataset)
                     return
+                if action == "import-archive":
+                    self._handle_csv_archive_import()
+                    return
                 self._discard_body()
                 self.close_connection = True
                 self._send_http_error(
@@ -216,9 +219,9 @@ class AcademicHttpRequestHandler(BaseHTTPRequestHandler):
             len(parts) == 3
             and parts[0] == "api"
             and parts[1] == "csv"
-            and parts[2] == "datasets"
+            and parts[2] in {"datasets", "import-archive"}
         ):
-            return "datasets", None
+            return parts[2], None
         if (
             len(parts) == 4
             and parts[0] == "api"
@@ -238,7 +241,7 @@ class AcademicHttpRequestHandler(BaseHTTPRequestHandler):
             if path in ("/health", "/api/routes"):
                 allow = "GET"
             elif csv_route is not None:
-                allow = "POST" if csv_route[0] == "import" else "GET"
+                allow = "POST" if csv_route[0] in {"import", "import-archive"} else "GET"
             else:
                 route = self._api_route(path)
                 if route is None:
@@ -362,7 +365,16 @@ class AcademicHttpRequestHandler(BaseHTTPRequestHandler):
             raise ValidationError("请求体必须是 JSON 对象")
         return payload
 
-    def _read_csv_body(self) -> str:
+    def _read_upload_body(
+        self,
+        *,
+        allowed_types: set[str],
+        empty_message: str,
+        media_error: str,
+        charset_error: str,
+    ) -> bytes:
+        """读取受请求体上限约束的二进制上传体并校验 Content-Type。"""
+
         length_header = self.headers.get("Content-Length")
         if length_header is None:
             length = 0
@@ -382,22 +394,16 @@ class AcademicHttpRequestHandler(BaseHTTPRequestHandler):
                 413, "REQUEST_TOO_LARGE", "request body is too large"
             )
         if length == 0:
-            raise ValidationError("CSV 请求体为空")
+            raise ValidationError(empty_message)
         content_type = self.headers.get("Content-Type", "")
         media_type, _, parameters = content_type.partition(";")
-        allowed_types = {
-            "text/csv",
-            "application/csv",
-            "application/vnd.ms-excel",
-            "application/octet-stream",
-        }
         if not content_type or media_type.strip().lower() not in allowed_types:
             self._discard_body()
             self.close_connection = True
             raise HttpRequestError(
                 415,
                 "UNSUPPORTED_MEDIA_TYPE",
-                "Content-Type must be text/csv",
+                media_error,
             )
         for parameter in parameters.split(";"):
             key, separator, value = parameter.strip().partition("=")
@@ -409,15 +415,42 @@ class AcademicHttpRequestHandler(BaseHTTPRequestHandler):
                     raise HttpRequestError(
                         415,
                         "UNSUPPORTED_MEDIA_TYPE",
-                        "only UTF-8 CSV is supported",
+                        charset_error,
                     )
         raw = self.rfile.read(length)
         if len(raw) != length:
             raise ValidationError("请求体不完整")
+        return raw
+
+    def _read_csv_body(self) -> str:
+        raw = self._read_upload_body(
+            allowed_types={
+                "text/csv",
+                "application/csv",
+                "application/vnd.ms-excel",
+                "application/octet-stream",
+            },
+            empty_message="CSV 请求体为空",
+            media_error="Content-Type must be text/csv",
+            charset_error="only UTF-8 CSV is supported",
+        )
         try:
             return raw.decode("utf-8-sig")
         except UnicodeDecodeError:
             raise ValidationError("CSV 请求体不是合法的 UTF-8") from None
+
+    def _read_archive_body(self) -> bytes:
+        return self._read_upload_body(
+            allowed_types={
+                "application/zip",
+                "application/x-zip-compressed",
+                "application/x-zip",
+                "application/octet-stream",
+            },
+            empty_message="压缩包请求体为空",
+            media_error="Content-Type must be application/zip",
+            charset_error="only UTF-8 charset is supported",
+        )
 
     # ---------------------------------------------------------------- handlers
     def _handle_csv_datasets(self) -> None:
@@ -450,6 +483,18 @@ class AcademicHttpRequestHandler(BaseHTTPRequestHandler):
             "admin",
             "import_csv",
             {"dataset": dataset, "content": content, "mode": mode},
+            token,
+        )
+        self._send_success(result)
+
+    def _handle_csv_archive_import(self) -> None:
+        token = self._token()
+        archive = self._read_archive_body()
+        mode = self._query().get("mode", ["skip_existing"])[0]
+        result = self.server.router.call(
+            "admin",
+            "import_csv_archive",
+            {"archive": archive, "mode": mode},
             token,
         )
         self._send_success(result)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from academic_backend.interfaces.dto.serialize import Dto
 
@@ -56,3 +56,40 @@ class CsvImportResultDTO(Dto):
     error_rows: int
     errors: tuple[CsvImportErrorDTO, ...]
     errors_truncated: bool = False
+
+
+@dataclass(frozen=True)
+class CsvArchiveImportRequest(Dto):
+    """管理员上传的 CSV 压缩包（当前支持 ZIP）。"""
+
+    archive: bytes = field(metadata={"sensitive": True})
+    mode: str = "skip_existing"
+
+
+@dataclass(frozen=True)
+class CsvArchiveFileResultDTO(Dto):
+    """压缩包内一个 CSV 文件的独立导入结果。"""
+
+    file_name: str
+    dataset: str
+    status: str
+    result: CsvImportResultDTO | None = None
+    error_code: str | None = None
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class CsvArchiveImportResultDTO(Dto):
+    """一次 CSV 压缩包批量导入的汇总结果。"""
+
+    mode: str
+    total_files: int
+    completed_files: int
+    failed_files: int
+    total_rows: int
+    created_rows: int
+    skipped_rows: int
+    error_rows: int
+    files: tuple[CsvArchiveFileResultDTO, ...]
+    ignored_files: tuple[str, ...] = ()
+    audit_id: int | None = None

@@ -20,13 +20,15 @@ python -m unittest discover -s academic_http/tests -p "test_*.py" -v
 python -m unittest discover -s academic_backend/tests/domain -p "test_*.py" -v
 ```
 
-当前静态统计：**后端测试方法 88 个，HTTP 网关测试方法 32 个**。不同环境会按下面的条件跳过部分用例，因此“运行了多少”可能少于 88。
+当前静态统计：**后端测试方法 105 个，HTTP 网关测试方法 35 个**。不同环境会按下面的条件跳过部分用例，因此“运行了多少”可能少于 105。
+
+2026-12-24 的 CSV ZIP 批量导入变更验证：在隔离的内嵌 WKGDB 上，后端完整套件 **105 个测试通过**；HTTP 网关完整套件 **35 个测试通过**。其中新增 ZIP 解析单测 11 个、真实数据库集成测试 6 个、HTTP/base64 相关测试 3 个；没有使用开发机上的演示数据库。
 
 ## 2. 环境开关与隔离要求
 
 ### 2.1 真实 WKGDB 的用例
 
-以下集成测试用例需要 `ACADEMIC_RUN_INTEGRATION=1`（`tests/integration/test_academic.py`、`test_csv_transfer.py` 等）：
+以下集成测试用例需要 `ACADEMIC_RUN_INTEGRATION=1`（`tests/integration/test_academic.py`、`test_csv_transfer.py`、`test_csv_archive.py` 等）：
 
 ```powershell
 $env:ACADEMIC_RUN_INTEGRATION = "1"
@@ -37,7 +39,7 @@ $env:ACADEMIC_DB_PASSWORD = "<WKGDB 服务账号口令>"
 $env:ACADEMIC_AUTO_START_DATABASE = "false"
 ```
 
-**必须使用可丢弃的测试数据库/测试数据目录**。集成测试会执行建表/种子/写业务数据，可能覆盖或清理其中数据；不要指向演示数据、你的实际学期数据或任何要保留的数据库，也不要拿真实管理员口令来跑测试。`test_csv_transfer.py` 覆盖 15 个数据集的导入/导出/模板/重复模式和权限，需要真实 WKGDB，数据量比其他集成套件大。
+**必须使用可丢弃的测试数据库/测试数据目录**。集成测试会执行建表/种子/写业务数据，可能覆盖或清理其中数据；不要指向演示数据、你的实际学期数据或任何要保留的数据库，也不要拿真实管理员口令来跑测试。`test_csv_transfer.py` 覆盖 15 个数据集的单表导入/导出/模板/重复模式和权限；`test_csv_archive.py` 覆盖 15 个表打包 ZIP 的逆序条目、依赖排序、逐文件失败继续、重复模式和非管理员拒绝，两者都需要真实 WKGDB。
 
 > 运行前确认数据库 URL 指向哪一套数据目录。`runtime/wkgdb-data` 是当前开发机的运行时数据，不应作为测试垃圾场；建议用独立空闲端口/临时数据目录启动一套专用 WKGDB。
 
@@ -52,11 +54,11 @@ $env:ACADEMIC_AUTO_START_DATABASE = "false"
 
 ### 2.3 HTTP 网关测试
 
-`academic_http/tests/` 的 32 个方法使用假 Facade/临时 server，不需要数据库：
+`academic_http/tests/` 的 35 个方法使用假 Facade/临时 server，不需要数据库：
 
-- `test_codec.py`：JSON ↔ dataclass/Enum/date/Decimal/嵌套类型等转换；
+- `test_codec.py`：JSON ↔ dataclass/Enum/date/Decimal/嵌套类型、base64→bytes 等转换；
 - `test_router.py`：Facade 方法发现、目录、参数路由、错误/权限边界；
-- `test_server.py`：HTTP 路径、认证头、请求体上限、统一响应 envelope、CSV 文件上传/下载接口、CORS 等。
+- `test_server.py`：HTTP 路径、认证头、请求体上限、统一响应 envelope、CSV 文件上传/下载、ZIP 压缩包上传接口、CORS 等。
 - `support.py` 是测试夹具，不属于生产入口。
 
 ## 3. 测试分布（当前代码）
@@ -66,6 +68,7 @@ $env:ACADEMIC_AUTO_START_DATABASE = "false"
 | `tests/test_skeleton.py` | 应用入口、配置/错误/DTO 基础契约 |
 | `tests/test_db_adapter.py` | WKGDB HTTP 适配器/协议错误翻译等 |
 | `tests/test_backup.py` | 备份服务目录/校验相关基础逻辑 |
+| `tests/test_csv_archive.py` | ZIP 解包规划：依赖排序、大小写/单数别名、子目录、忽略元数据、未知/重复数据集、路径穿越、大小/条目上限（不依赖数据库） |
 | `tests/domain/test_academic_rules.py` | 加权、绩点、选课/成绩状态机、先修、评价 |
 | `tests/domain/test_teaching_rules.py` | 学期/开课状态、日期窗口、权重、排课冲突 |
 | `tests/domain/test_identity_rules.py` | 用户名/口令/角色、账号可登录、申请审核 |
@@ -80,6 +83,7 @@ $env:ACADEMIC_AUTO_START_DATABASE = "false"
 | `tests/integration/test_db_access.py`、`test_schema.py` | DB 访问与 schema 初始化/约束 |
 | `tests/integration/test_embedded_database.py` | 内嵌 WKGDB 自动启动/停止 |
 | `tests/integration/test_csv_transfer.py` | 15 个 CSV 数据集导入导出、模板、重复模式、权限 |
+| `tests/integration/test_csv_archive.py` | 全部 15 个数据集打包 ZIP 后合并导入、逐文件汇总、重复模式、坏文件继续、非管理员/坏模式拒绝 |
 | `academic_http/tests/test_codec.py`、`test_router.py`、`test_server.py` | HTTP 网关编解码、路由、认证、body 限制、CSV 文件接口、CORS |
 
 ## 4. 已验证的主路径（后端验收脚本）
@@ -145,7 +149,7 @@ $env:ACADEMIC_AUTO_START_DATABASE = "false"
 ## 6. 尚未自动化/需要注意的覆盖边界
 
 - 当前没有 CI 配置文件；自动测试是本地命令，真实 WKGDB 集成默认跳过。交接后建议在专用测试机/隔离库上加 CI 或定时验证。
-- 这里的 88 + 32 个测试只覆盖后端和 HTTP 网关；其他层的验证不在本手册范围内。
+- 这里的 105 + 35 个测试只覆盖后端和 HTTP 网关；其他层的验证不在本手册范围内。
 - 主流程已手工走通，但不要将这次演示用数据库当作可重复测试 fixture；测试 fixture 应自行建库/清理。
 - 并发性能、跨进程访问和多实例共享会话不是当前自动测试重点；设计上当前是单进程模块化单体，会话在进程内存。
 - 长周期留存清理、真实生产规模的报表准确性需要上线前用备份副本另做数据验收；代码层已有单测/集成覆盖的规则以测试文件为准。

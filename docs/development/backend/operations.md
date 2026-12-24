@@ -144,11 +144,15 @@ colleges → majors → classes → persons → accounts → counselors → teac
 
 - 入口：
   - Python：`backend.admin.list_csv_datasets()`, `export_csv(...)`, `import_csv(...)`（或经 HTTP 通用 JSON 路由 `/api/admin/export_csv`、`/api/admin/import_csv`）。
+  - Python 压缩包：`backend.admin.import_csv_archive(token, CsvArchiveImportRequest(archive=zip_bytes, mode="skip_existing"))`。
   - HTTP 文件：`GET /api/csv/datasets`、`GET /api/csv/export/{dataset}?template=1`、`POST /api/csv/import/{dataset}?mode=skip_existing|fail_existing`；需要管理员 Bearer 令牌和 CSV 内容类型。
+  - HTTP 压缩包：`POST /api/csv/import-archive?mode=skip_existing|fail_existing`，`Content-Type: application/zip` 上传 ZIP；通用 JSON `/api/admin/import_csv_archive` 传 base64 的 `archive` 字段也可以。
 - 语义：
   - 导入只创建新记录，不更新已有记录；自然键重复时 `skip_existing`（默认）跳过或 `fail_existing` 记为错误。
   - 行级错误返回行号/字段/原因，最多返回前 1000 条，`errors_truncated` 表示截断情况。
-  - **不是全量原子事务**：单行失败不会回滚之前已成功的行。导入前应备份，先导入依赖表，按汇总核对 `created/skipped/error`。
+  - **不是全量原子事务**：单行失败不会回滚之前已成功的行。导入前应备份，按汇总核对 `created/skipped/error`。
+  - ZIP 压缩包会按依赖顺序自动处理，不依赖条目顺序；文件名取 basename、大小写不敏感并接受常见英文单数名（`Student.csv`→`students`）、系统导出名（`students-20261224-120000.csv`）和模板名（`students-template.csv`）。未知 CSV 文件名、重复数据集、非法路径、加密和超限（256 条、单文件 16 MiB、总解压 64 MiB）会在导入前整包拒绝。
+  - 压缩包内文件级失败（缺列、空 CSV、非法 UTF-8）只在 `files[].status="failed"` 中报告，其余文件继续；单文件逐行错误则 `status="completed_with_errors"`。`completed_files`、`failed_files`、`created_rows`、`error_rows` 在根结果汇总，逐行详情在 `files[].result.errors`。参见 [csv-import-export.md](../../csv-import-export.md)。
   - 导入的字段、默认值、枚举和例子见 [csv-template-guide.md](../../csv-template-guide.md)；列定义/接口细节见 [csv-import-export.md](../../csv-import-export.md)。
 - 不要用 CSV 走选课、成绩、学生评价；那些必须走对应业务 Facade 以经过状态机/权限/审计。
 

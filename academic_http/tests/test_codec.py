@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import unittest
 from decimal import Decimal
 
@@ -96,6 +97,16 @@ class CodecTestCase(unittest.TestCase):
     def test_describe_type(self) -> None:
         self.assertEqual(describe_type(PageRequest), "PageRequest")
         self.assertIn("int", describe_type(int | None))
+
+    def test_decode_bytes_from_base64(self) -> None:
+        raw = b"PK\x03\x04zip-demo"
+        self.assertEqual(
+            decode_value(base64.b64encode(raw).decode("ascii"), bytes),
+            raw,
+        )
+        self.assertEqual(decode_value(raw, bytes), raw)
+        with self.assertRaises(ValidationError):
+            decode_value("this is not base64!", bytes)
 
 
 if __name__ == "__main__":

@@ -91,6 +91,7 @@ CSV 数据集与列定义见 [csv-import-export.md](csv-import-export.md)。
 | `POST /api/admin/grant_permission` | `admin.grant_permission(token, request: GrantPermissionRequest)` | `request: GrantPermissionRequest` |
 | `POST /api/admin/grant_role` | `admin.grant_role(token, request: GrantRoleRequest)` | `request: GrantRoleRequest` |
 | `POST /api/admin/import_csv` | `admin.import_csv(token, request: CsvImportRequest)` | `request: CsvImportRequest` |
+| `POST /api/admin/import_csv_archive` | `admin.import_csv_archive(token, request: CsvArchiveImportRequest)` | `request: CsvArchiveImportRequest` |
 | `POST /api/admin/list_accounts` | `admin.list_accounts(token, request: AccountQueryRequest)` | `request: AccountQueryRequest` |
 | `POST /api/admin/list_audit` | `admin.list_audit(token, request: AuditQueryRequest)` | `request: AuditQueryRequest` |
 | `POST /api/admin/list_classes` | `admin.list_classes(token, request: ClassQueryRequest)` | `request: ClassQueryRequest` |
@@ -182,7 +183,7 @@ CSV 数据集与列定义见 [csv-import-export.md](csv-import-export.md)。
 | `auth` | 7 |
 | `student` | 9 |
 | `teacher` | 7 |
-| `admin` | 79 |
+| `admin` | 80 |
 | `counselor` | 6 |
 | `reporting` | 7 |
 | `system` | 13 |
@@ -196,3 +197,4 @@ CSV 数据集与列定义见 [csv-import-export.md](csv-import-export.md)。
 | `GET /api/csv/datasets` | CSV 数据集元数据 |
 | `GET /api/csv/export/{dataset}` | 下载 CSV；`?template=1` 只导出表头 |
 | `POST /api/csv/import/{dataset}` | 上传 CSV 文件；`?mode=skip_existing` 或 `fail_existing` |
+| `POST /api/csv/import-archive` | 上传 ZIP 压缩包；`?mode=skip_existing` 或 `fail_existing` |

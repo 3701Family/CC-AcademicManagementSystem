@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import dataclasses
 import types
 import typing
@@ -117,6 +119,16 @@ def decode_value(value: Any, annotation: Any, path: str = "value") -> Any:
         if isinstance(value, bool) or not isinstance(value, int):
             raise ValidationError(f"{path} 必须是整数")
         return value
+    if annotation is bytes:
+        # 直接调用 router 时允许已经解码的 bytes；JSON 传输使用标准 base64。
+        if isinstance(value, bytes):
+            return value
+        if not isinstance(value, str):
+            raise ValidationError(f"{path} 必须是 base64 字符串")
+        try:
+            return base64.b64decode(value.encode("ascii"), validate=True)
+        except (binascii.Error, ValueError, UnicodeEncodeError):
+            raise ValidationError(f"{path} 必须是合法的 base64 字符串") from None
     if annotation is float:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValidationError(f"{path} 必须是数字")
