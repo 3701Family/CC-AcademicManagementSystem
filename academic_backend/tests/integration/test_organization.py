@@ -23,9 +23,14 @@ from academic_backend.interfaces.dto.organization import (
     CreateStudentRequest,
     CreateTeacherRequest,
     StudentQueryRequest,
+    TeacherQueryRequest,
     UpdateStudentStatusRequest,
 )
-from academic_backend.interfaces.errors import BusinessRuleError
+from academic_backend.interfaces.errors import (
+    BusinessRuleError,
+    NotFoundError,
+    ValidationError,
+)
 
 RUN_INTEGRATION = os.environ.get("ACADEMIC_RUN_INTEGRATION") == "1"
 
@@ -177,11 +182,26 @@ class OrganizationIntegrationTestCase(unittest.TestCase):
                     person_id=teacher_person,
                     employee_no=f"T{self.suffix}",
                     title="讲师",
-                    department="计算机系",
+                    college_id=self.college_id,
                 ),
             ).resource_id
         )
         self.assertGreater(teacher_id, 0)
+        teachers = self.backend.admin.list_teachers(
+            self.token, TeacherQueryRequest(keyword=f"T{self.suffix}")
+        )
+        self.assertEqual(teachers.total, 1)
+        teacher = teachers.items[0]
+        self.assertEqual(teacher.college_id, self.college_id)
+        self.assertEqual(teacher.college_name, "信息学院")
+        self.assertEqual(teacher.department, "信息学院")
+        by_college = self.backend.admin.list_teachers(
+            self.token,
+            TeacherQueryRequest(
+                page=PageRequest(1, 50), college_id=self.college_id
+            ),
+        )
+        self.assertIn(teacher_id, {item.teacher_id for item in by_college.items})
         counselor_person = self._person("测试辅导员")
         counselor_id = int(
             self.backend.admin.create_counselor(
@@ -206,6 +226,49 @@ class OrganizationIntegrationTestCase(unittest.TestCase):
         assignments = self.backend.admin.list_counselor_assignments(self.token, self.class_a)
         self.assertEqual(len(assignments), 1)
         self.assertTrue(assignments[0].is_current)
+
+    def test_teacher_college_fk_validation_and_legacy_text_resolution(self) -> None:
+        with self.assertRaises(NotFoundError):
+            self.backend.admin.create_teacher(
+                self.token,
+                CreateTeacherRequest(
+                    person_id=self._person("无效学院教师"),
+                    employee_no=f"TFK{self.suffix}",
+                    college_id=999999999,
+                ),
+            )
+
+        legacy_person = self._person("旧文本院系教师")
+        legacy_id = int(
+            self.backend.admin.create_teacher(
+                self.token,
+                CreateTeacherRequest(
+                    person_id=legacy_person,
+                    employee_no=f"TLEG{self.suffix}",
+                    department="信息学院",
+                ),
+            ).resource_id
+        )
+        legacy = self.backend.admin.list_teachers(
+            self.token, TeacherQueryRequest(keyword=f"TLEG{self.suffix}")
+        ).items[0]
+        self.assertEqual(legacy.college_id, self.college_id)
+        self.assertEqual(legacy.department, "信息学院")
+
+        with self.assertRaises(ValidationError):
+            self.backend.admin.create_teacher(
+                self.token,
+                CreateTeacherRequest(
+                    person_id=self._person("不存在院系教师"),
+                    employee_no=f"TBAD{self.suffix}",
+                    department="不存在的学院",
+                ),
+            )
+        by_college_name = self.backend.admin.list_teachers(
+            self.token,
+            TeacherQueryRequest(keyword="信息学院", page=PageRequest(1, 50)),
+        )
+        self.assertIn(legacy_id, {item.teacher_id for item in by_college_name.items})
 
     def test_student_account_role(self) -> None:
         person_id = self._person("学生账号")

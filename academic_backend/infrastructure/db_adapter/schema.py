@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 REQUIRED_TABLES = (
     "schema_meta",
@@ -228,13 +228,16 @@ DDL_STATEMENTS: tuple[str, ...] = (
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
     """,
+    # 所属院系是 college 表的外键；legacy_department 仅保存 schema 2 遗留的
+    # 自由文本院系，用于无损迁移和历史显示，新写入不再使用。
     """
     CREATE TABLE IF NOT EXISTS teacher (
         teacher_id SERIAL PRIMARY KEY,
         person_id INT NOT NULL UNIQUE REFERENCES person(person_id),
         employee_no TEXT NOT NULL UNIQUE,
         title TEXT,
-        department TEXT,
+        college_id INT REFERENCES college(college_id),
+        legacy_department TEXT,
         hire_date DATE,
         status TEXT NOT NULL DEFAULT 'active'
             CHECK (status IN ('active', 'inactive')),
@@ -626,4 +629,9 @@ DDL_STATEMENTS: tuple[str, ...] = (
     "CREATE INDEX IF NOT EXISTS ix_classroom_reservation_semester ON classroom_reservation(semester_id)",
     "CREATE INDEX IF NOT EXISTS ix_classroom_reservation_requester ON classroom_reservation(requested_by)",
     "CREATE INDEX IF NOT EXISTS ix_classroom_reservation_status ON classroom_reservation(status)",
+)
+
+# 这些索引依赖旧库迁移补上的列，必须在迁移后执行（新库同样在迁移后创建）。
+POST_MIGRATION_DDL_STATEMENTS = (
+    "CREATE INDEX IF NOT EXISTS ix_teacher_college ON teacher(college_id)",
 )

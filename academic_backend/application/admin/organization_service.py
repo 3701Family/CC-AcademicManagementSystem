@@ -529,11 +529,32 @@ class OrganizationAdminService:
                 raise ConflictError("该人员已有教师档案")
             if org_repo.get_teacher_by_employee_no(request.employee_no.strip()) is not None:
                 raise ConflictError("工号已存在")
+            college_id = request.college_id
+            legacy_department = (request.department or "").strip() or None
+            # 兼容仍传 department 文本的旧调用方：只接受可唯一匹配的学院名称/编码，
+            # 不再把自由文本写进关系字段；新调用方应直接传 college_id。
+            if college_id is None and legacy_department:
+                matches = org_repo.find_colleges_by_name_or_code(legacy_department)
+                if not matches:
+                    raise ValidationError(
+                        "所属院系不存在，请传入有效的 college_id",
+                        {"department": legacy_department},
+                    )
+                if len(matches) > 1:
+                    raise ValidationError(
+                        "所属院系名称不唯一，请传入 college_id",
+                        {"department": legacy_department},
+                    )
+                college_id = matches[0].college_id
+            if college_id is not None:
+                college = org_repo.get_college(college_id)
+                if college is None or college.status != "active":
+                    raise NotFoundError("学院不存在或不可用", {"college_id": college_id})
             teacher_id = org_repo.insert_teacher(
                 request.person_id,
                 request.employee_no.strip(),
                 request.title,
-                request.department,
+                college_id,
                 request.hire_date,
             )
             audit_id = self._audit.record(
@@ -542,7 +563,10 @@ class OrganizationAdminService:
                 actor=principal,
                 target_type="teacher",
                 target_id=teacher_id,
-                detail={"employee_no": request.employee_no.strip()},
+                detail={
+                    "employee_no": request.employee_no.strip(),
+                    "college_id": college_id,
+                },
             )
         return OperationResult(
             operation="organization.teacher.create",

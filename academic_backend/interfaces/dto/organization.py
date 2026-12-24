@@ -143,19 +143,29 @@ class TeacherDTO(Dto):
     full_name: str | None
     employee_no: str
     title: str | None
+    college_id: int | None
+    college_name: str | None
+    # 兼容旧调用方：有 college_id 时等于 college_name；未迁移的旧数据保留原文本。
     department: str | None
     hire_date: date | None
     status: str
 
     @classmethod
-    def from_entity(cls, entity: Teacher, full_name: str | None = None) -> "TeacherDTO":
+    def from_entity(
+        cls,
+        entity: Teacher,
+        full_name: str | None = None,
+        college_name: str | None = None,
+    ) -> "TeacherDTO":
         return cls(
             teacher_id=entity.teacher_id,
             person_id=entity.person_id,
             full_name=full_name,
             employee_no=entity.employee_no,
             title=entity.title,
-            department=entity.department,
+            college_id=entity.college_id,
+            college_name=college_name,
+            department=college_name or entity.legacy_department,
             hire_date=entity.hire_date,
             status=entity.status,
         )
@@ -301,6 +311,7 @@ class CreateTeacherRequest(Dto):
     title: str | None = None
     department: str | None = None
     hire_date: date | None = None
+    college_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -366,6 +377,7 @@ class TeacherQueryRequest(Dto):
     page: PageRequest = field(default_factory=PageRequest)
     keyword: str | None = None
     status: str | None = None
+    college_id: int | None = None
 
 
 @dataclass(frozen=True)

@@ -300,6 +300,14 @@ class ClassroomReservationService:
                 end_period=request.end_period,
             )
             occupied = sum(item.requested_seats for item in active_slot)
+            if whole_room and active_slot:
+                raise ConflictError(
+                    "该时段教室已有预约占用，整间活动只能在完全空闲且无教学任务的时段申请",
+                    {
+                        "occupied_seats": occupied,
+                        "occupied_reservations": len(active_slot),
+                    },
+                )
             if occupied + requested_seats > capacity:
                 raise ConflictError(
                     "该时段教室剩余座位不足",

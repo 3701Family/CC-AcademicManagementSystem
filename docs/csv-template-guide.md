@@ -233,14 +233,16 @@ C0001,,王老师,110101198001010012,wang@example.edu,辅导员,2020-09-01
 | `person_id_number` | 同上 | 人员身份证号/证件号 | `110101198501010013` |
 | `person_email` | 同上 | 人员邮箱 | `li@example.edu` |
 | `title` |  | 职称，自由文本 | `讲师` |
-| `department` |  | 院系/部门 | `计算机科学与技术学院` |
+| `college_code` |  | 所属学院编码，必须是已存在的学院；留空则不关联学院 | `CS` |
 | `hire_date` |  | 入职日期，`YYYY-MM-DD` | `2018-09-01` |
 
 ```csv
-employee_no,person_id,full_name,person_id_number,person_email,title,department,hire_date
-T0001,,李老师,110101198501010013,li@example.edu,讲师,计算机科学与技术学院,2018-09-01
-T0002,,陈老师,110101198802020014,chen@example.edu,助教,计算机科学与技术学院,2024-09-01
+employee_no,person_id,full_name,person_id_number,person_email,title,college_code,hire_date
+T0001,,李老师,110101198501010013,li@example.edu,讲师,CS,2018-09-01
+T0002,,陈老师,110101198802020014,chen@example.edu,助教,CS,2024-09-01
 ```
+
+旧版 CSV 的 `department` 文本仍可作为兼容回退：系统会按学院名称或学院编码做唯一匹配，匹配成功才写入 `college_id`；新模板与导出统一使用 `college_code`。
 
 ### 8. 学生 `students`
 
@@ -455,9 +457,9 @@ C0001,,王老师,110101198001010012,wang@example.edu,辅导员,2020-09-01
 7. `teachers.csv`
 
 ```csv
-employee_no,person_id,full_name,person_id_number,person_email,title,department,hire_date
-T0001,,李老师,110101198501010013,li@example.edu,讲师,计算机科学与技术学院,2018-09-01
-T0002,,陈老师,110101198802020014,chen@example.edu,助教,计算机科学与技术学院,2024-09-01
+employee_no,person_id,full_name,person_id_number,person_email,title,college_code,hire_date
+T0001,,李老师,110101198501010013,li@example.edu,讲师,CS,2018-09-01
+T0002,,陈老师,110101198802020014,chen@example.edu,助教,CS,2024-09-01
 ```
 
 8. `students.csv`

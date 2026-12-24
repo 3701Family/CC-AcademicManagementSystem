@@ -2,12 +2,13 @@
 
 > 本文只描述后端 Facade、规则与配置，不涉及前端页面。接口签名总表见 [api-reference.md](api-reference.md)；所有业务方法也可由 HTTP 网关通过 `POST /api/{facade}/{method}` 调用，传输约定见 [http-api.md](http-api.md)。
 
-本次变更把数据库字典从 schema 1 升级到 **schema 2**，新增两张独立表，不修改旧表结构：
+当前数据库字典为 **schema 3**。三项功能先新增两张独立表（schema 2）；后续修正把教师所属院系改为真实外键（schema 3）：
 
 - `classroom_reservation`：教室预约及审核状态。
 - `class_course_assignment`：行政班与教学班课程的分配关系。
+- `teacher.college_id → college(college_id)`：第二版修正新增的真实教师学院外键；旧 `department` 自由文本重命名为 `legacy_department` 只作迁移/兼容显示。
 
-`schema.py` 的 `CREATE TABLE IF NOT EXISTS` 会在既有数据库初始化时补建新表；`SchemaManager.initialize()` 将既有 `schema_meta['schema.version'] = '1'` 安全升级为 `2`。旧数据不删改。现有数据库升级前仍建议按交接手册先做冷备。
+`schema.py` 的 `CREATE TABLE IF NOT EXISTS` 会在既有数据库初始化时补建新表；`SchemaManager.initialize()` 把 schema 1/2 原地升级到 3：补建新表、按学院名称/编码回填教师 `college_id`，未匹配的旧文本保留且不强行填入错误学院。旧数据不删改。现有数据库升级前仍建议按交接手册先做冷备。
 
 ## 1. AI 学情/教学总结
 
@@ -76,7 +77,7 @@
 ### 2.2 规则
 
 - 预约日期必须属于请求学期的 `planned` 或 `active` 状态，并且在学期起止日期内、前 30 周内；星期由 `reservation_date.isoweekday()` 派生，周次按 `(date - semester.start_date).days // 7 + 1` 计算。不能申请今天之前的日期。上课节次范围 1–20，结束后节必须 ≥ 开始节。
-- 仅 `active` 教室可申请。普通自习传 `requested_seats`（1 到教室容量）；整间活动传 `whole_room=true`，默认占用整间容量。`whole_room=true` 同时给了不等于容量的 `requested_seats` 会被参数校验拒绝。
+- 仅 `active` 教室可申请。普通自习传 `requested_seats`（1 到教室容量）；整间活动传 `whole_room=true`，默认占用整间容量。`whole_room=true` 同时给了不等于容量的 `requested_seats` 会被参数校验拒绝。**整间活动要求在申请时段内没有任何 `pending/approved` 预约且没有教学排课**——即使剩余座位还够，只要已有任何进行中的预约就拒绝（`ConflictError`）。教室容量不设 100 等硬性上限，只用数据录入的 `classroom.capacity` 判断。
 - **占用口径**：`pending` 与 `approved` 都占用座位，`rejected`、`cancelled` 不占用。同一教室、同一天、节次/周次区间重叠的预约按座位相加，剩余容量不足即 `ConflictError`。
 - **教学任务优先**：同一教室、学期、星期、周次/节次与任何未取消教学班排课重叠时，教室不可预约；`apply` 返回冲突。`available_classrooms` 的 `teaching_occupied=true` 且 `remaining_seats=0`。
 - **新排课自动清理**：管理员新增排课时（`admin.create_schedule`），同一事务中自动把冲突的 `pending/approved` 教室预约置为 `cancelled`，写 `cancel_reason`（含教学任务优先说明）及 `classroom.reservation.auto_cancel` 审计。`OperationResult.data.cancelled_reservations` 返回取消数量。教学任务始终优先。
@@ -115,8 +116,8 @@
 ## 4. 本次涉及的核心代码与验证
 
 - 新 DTO：`interfaces/dto/ai.py`、`interfaces/dto/classroom_reservation.py`、`interfaces/dto/class_assignment.py`。
-- 新表与版本：`infrastructure/db_adapter/schema.py`（`SCHEMA_VERSION=2`、`classroom_reservation`、`class_course_assignment`）、`schema_manager.py`（1→2 原地升级）。
+- 新表与版本：`infrastructure/db_adapter/schema.py`（`SCHEMA_VERSION=3`、`classroom_reservation`、`class_course_assignment`、`teacher.college_id` 外键）、`schema_manager.py`（1/2→3 原地升级）。
 - 新权限控制复用现有角色自身权限（学生 `student.self`、教师 `teacher.self`、辅导员 `counselor.self`）；管理员审核/分配复用 `classroom.manage`/`offering.manage`。没有新增权限码，因此既有 RBAC 角色映射不需要迁移；除角色权限外，AI 与教室申请人接口还显式检查账号是否拥有对应角色，只有 admin 角色的账号无法冒用学生/教师/辅导员身份。
-- 自动测试：`tests/test_ai_client.py`（OpenAI 兼容请求/错误/配置脱敏 5 个）、`tests/integration/test_ai_summary.py`（三角色调用与越权 5 个）、`tests/integration/test_classroom_reservation.py`（座位/整间/审核/教学优先 4 个）、`tests/integration/test_class_course_assignment.py`（全员自动选课/多教学班/退课/容量回滚/权限/时间冲突 6 个）、`tests/domain/test_teaching_rules.py` 新增教室预约校验与状态机 2 个。测试需要隔离 WKGDB 的说明见 [development/backend/testing.md](development/backend/testing.md)。
+- 自动测试：`tests/test_ai_client.py`（OpenAI 兼容请求/错误/配置脱敏 5 个）、`tests/integration/test_ai_summary.py`（三角色调用与越权 5 个）、`tests/integration/test_classroom_reservation.py`（座位/整间独占/250 人实际容量/审核/教学优先 5 个）、`tests/integration/test_class_course_assignment.py`（全员自动选课/多教学班/退课/容量回滚/权限/时间冲突 6 个）、`tests/domain/test_teaching_rules.py` 新增教室预约校验与状态机 2 个。教师学院外键另由 `tests/integration/test_organization.py` 和 `tests/integration/test_csv_transfer.py` 覆盖。测试需要隔离 WKGDB 的说明见 [development/backend/testing.md](development/backend/testing.md)。
 
-Schema 2 未新增任何权限码或修改既有权限名；`seed_identity_defaults` 会在初始化时照常补充缺失权限/角色关系。
+Schema 2/3 未新增任何权限码或修改既有权限名；`seed_identity_defaults` 会在初始化时照常补充缺失权限/角色关系。

@@ -1,6 +1,6 @@
 # 数据模型、状态机与业务规则
 
-> 表定义唯一来源：`academic_backend/infrastructure/db_adapter/schema.py`（`SCHEMA_VERSION = 2`）。
+> 表定义唯一来源：`academic_backend/infrastructure/db_adapter/schema.py`（`SCHEMA_VERSION = 3`）。
 > 纯规则唯一来源：`academic_backend/domain/*/rules.py`。本页是交接导读，若不一致以代码为准。
 
 ## 1. 38 张表按域分组
@@ -15,7 +15,7 @@
 | | `registration_request`、`role_request` | 注册申请、已有账号的角色申请 |
 | | `audit_log` | 管理操作审计（actor、action、target、detail 等） |
 | 组织 | `college`、`major`、`class_group` | 学院→专业→班级；编码唯一 |
-| | `student`、`teacher`、`counselor` | 各角色档案；学生学号/教师工号/辅导员工号唯一，与 `person` 关联 |
+| | `student`、`teacher`、`counselor` | 各角色档案；学生学号/教师工号/辅导员工号唯一，与 `person` 关联；`teacher.college_id → college.college_id` 外键，`legacy_department` 仅保存 schema 2 旧自由文本 |
 | | `student_class_membership` | 学生班级归属及历史，`(student_id, class_id, start_date)` 唯一 |
 | | `counselor_assignment` | 辅导员负责班级及历史，`(counselor_id, class_id, start_date)` 唯一 |
 | 教学资源 | `course`、`prerequisite` | 课程目录；先修关系 `(course_id, prerequisite_course_id)` 唯一，且不能指向自身 |
@@ -44,6 +44,7 @@
 
 - **人员—账号—角色**：`person` 1:0..1 `user_account`（`person_id UNIQUE`）；账号可有多条有效角色（`sys_account_role`），角色有多个权限。账号与人员分离，教师/学生/辅导员档案各自通过 `person_id UNIQUE` 关联人员。
 - **组织归属**：`college → major → class_group`；学生有 `major_id`、`current_class_id`；归属历史写 `student_class_membership`，旧记录关闭后新记录生效，当前归属查询以此为准。辅导员负责班级同理。
+- **教师所属院系**：`teacher.college_id` 可为空并引用 `college(college_id)`，数据库层是真正的 FOREIGN KEY（非法值报 `23503`）。`TeacherDTO` 返回 `college_id`、`college_name` 和兼容字段 `department`（有学院时等于 `college_name`，否则回退旧 `legacy_department`）；教师列表支持 `college_id` 筛选，关键词也匹配学院名。新写入只使用 `college_id`；旧 `department` 文本仅在能按学院名称/编码唯一匹配时解析为 `college_id`，否则报校验错误，不再写自由文本。
 - **开课快照**：`course_offering` 含 `course_code_snapshot`、`course_name_snapshot`、`credits_snapshot`、`course_type_snapshot`。后续修改课程名称/学分**不应改变已开教学班历史显示**；报表与选课页应读快照字段。
 - **教学班唯一键**：`UNIQUE(semester_id, course_id, section_no)`；同一学期同一课程可以多个教学班，但同 section 不可重复。一个教学班对同一教师只能聘任一次 (`UNIQUE(offering_id, teacher_id)`)；`primary_teacher_id` 为主讲。
 - **排课唯一键**：`UNIQUE(offering_id, weekday, start_period, start_week)`；星期 1–7（周一到周日）、节次 1–20、周次 1–30；`end_period >= start_period`、`end_week >= start_week`。**唯一键只防同一开课重复起始时段，跨开课的教室/教师冲突由应用层规则检查**。
@@ -144,6 +145,12 @@ draft ──→ submitted ──→ locked ──→ published
 - 学期隔离由开课所属 semester 决定（不同学期不比较）。
 - 新增排课成功后，同一事务自动取消该教室、该学期、同一星期/周次/节次重叠的 `pending/approved` 教室预约（教学任务优先），并写审计；新排课不检查/不避让已有预约。
 
+### 教室预约补充规则
+
+- 普通按座位申请占用 `requested_seats`（必须 1 ≤ seats ≤ 教室 `capacity`）；`pending/approved` 的预约都计入已占座位，`rejected/cancelled` 释放。
+- **整间活动独占**：`whole_room=true` 时，除了不能与教学排课冲突，还要求该时段没有任何 `pending/approved` 教室预约（哪怕剩余座位还够也不允许）；被占用时返回 `ConflictError`。整间申请的 `requested_seats` 取教室实际 `capacity`。
+- **容量无硬性上限**：教室容量只要求大于 0，不设 100 或其他上限；整间活动的占用座位数直接取数据录入的 `classroom.capacity`，预约规则也完全按这个实际容量判断。
+
 ## 5. 成绩、绩点、预警口径
 
 ### 5.1 加权和绩点
@@ -198,7 +205,7 @@ draft ──→ submitted ──→ locked ──→ published
 
 ## 7. 数据模型维护规则
 
-1. 改表结构：先改 `schema.py`，同时更新 `schema_meta` 的版本策略/迁移说明；不要只改运行库。当前没有通用自动增量迁移框架；schema 1→2 是一次受控升级（只新增 `class_course_assignment`、`classroom_reservation` 两张独立表，由 `initialize()` 的 `CREATE TABLE IF NOT EXISTS` 补建后更新 `schema.version`），升级已有数据库前仍先备份并核对新 SQL。以后若改旧表字段，需要单独迁移脚本，不能照搬“只建新表”的做法。
+1. 改表结构：先改 `schema.py`，同时更新 `schema_meta` 的版本策略/迁移说明；不要只改运行库。当前没有通用自动增量迁移框架；现有受控升级是 `initialize()` 中内置到 schema 3 的路径：schema 1→2 仅补建 `class_course_assignment`、`classroom_reservation` 两张独立表（`CREATE TABLE IF NOT EXISTS`）；schema 2→3 把 `teacher.department` 重命名为 `legacy_department`，新增普通列 `college_id` 后用独立 `ADD CONSTRAINT fk_teacher_college FOREIGN KEY ...` 建真实外键，按学院名称/编码回填，再创建教师学院索引，最后更新 `schema.version`。WKGDB 的 `ALTER TABLE ADD COLUMN` 不支持内联 `REFERENCES`，所以必须分两步。升级已有数据库前仍先备份并核对新 SQL；以后若改旧表字段，需要单独迁移路径，不能照搬“只建新表”的做法。
 2. 新表若需要清理：只能明确加入白名单与状态过滤，并在 `RetentionService` 中有测试；默认不删核心数据。
 3. 新字段/枚举：同步 domain entities、DTO、repository 映射、schema CHECK、测试与 [api-reference.md](../../api-reference.md)。
 4. 禁止在应用代码里硬编码表名/列名拼 SQL：统一走 repository/query service 的参数化查询。

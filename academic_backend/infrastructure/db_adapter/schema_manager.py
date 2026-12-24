@@ -8,6 +8,7 @@ from academic_backend.config.dictionaries import DEFAULT_RULE_THRESHOLDS, DEFAUL
 from academic_backend.infrastructure.db_adapter.client import WkgDbClient
 from academic_backend.infrastructure.db_adapter.schema import (
     DDL_STATEMENTS,
+    POST_MIGRATION_DDL_STATEMENTS,
     REQUIRED_TABLES,
     SCHEMA_VERSION,
 )
@@ -35,6 +36,9 @@ class SchemaManager:
             raise ServiceUnavailableError("数据库未提供 v2 协议或崩溃恢复能力")
         with self._uow_factory.write() as uow:
             for statement in DDL_STATEMENTS:
+                uow.execute(statement)
+            self._apply_migrations(uow)
+            for statement in POST_MIGRATION_DDL_STATEMENTS:
                 uow.execute(statement)
             self._seed_system_configs(uow)
             self._seed_rule_thresholds(uow)
@@ -77,6 +81,62 @@ class SchemaManager:
             return False
 
     @staticmethod
+    def _apply_migrations(uow: UnitOfWork) -> None:
+        """按已记录的 schema 版本做原地增量迁移；新库（无版本行）跳过。"""
+
+        row = uow.query_one(
+            "SELECT meta_value FROM schema_meta WHERE meta_key = $1",
+            ("schema.version",),
+        )
+        if row is None:
+            return
+        try:
+            version = int(str(row["meta_value"]))
+        except (TypeError, ValueError):
+            return
+        if version >= 3:
+            return
+
+        # schema 2 的 teacher.department 是自由文本。schema 3 把它降为只读历史列
+        # legacy_department，新增 college_id 外键，并按学院名称/编码尽量回填。
+        legacy_column = uow.query_one(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name = 'teacher' AND column_name = 'department'"
+        )
+        if legacy_column is not None:
+            uow.execute(
+                "ALTER TABLE teacher RENAME COLUMN department TO legacy_department"
+            )
+        # WKGDB 的 ALTER TABLE ADD COLUMN 不支持内联 REFERENCES，因此先加普通列，
+        # 再用独立的 ADD CONSTRAINT 建立真正的外键约束。
+        uow.execute("ALTER TABLE teacher ADD COLUMN IF NOT EXISTS college_id INT")
+        uow.execute(
+            "ALTER TABLE teacher ADD CONSTRAINT fk_teacher_college "
+            "FOREIGN KEY (college_id) REFERENCES college(college_id)"
+        )
+        colleges = uow.query(
+            "SELECT college_id, college_code, college_name FROM college ORDER BY college_id"
+        )
+        for college in colleges:
+            college_id = int(college["college_id"])
+            name = str(college.get("college_name") or "").strip()
+            code = str(college.get("college_code") or "").strip()
+            if name:
+                uow.execute(
+                    "UPDATE teacher SET college_id = $1 "
+                    "WHERE college_id IS NULL "
+                    "AND LOWER(TRIM(legacy_department)) = LOWER($2)",
+                    (college_id, name),
+                )
+            if code and code != name:
+                uow.execute(
+                    "UPDATE teacher SET college_id = $1 "
+                    "WHERE college_id IS NULL "
+                    "AND LOWER(TRIM(legacy_department)) = LOWER($2)",
+                    (college_id, code),
+                )
+
+    @staticmethod
     def _seed_schema_version(uow: UnitOfWork) -> None:
         row = uow.query_one(
             "SELECT meta_value FROM schema_meta WHERE meta_key = $1",
@@ -88,10 +148,8 @@ class SchemaManager:
                 ("schema.version", str(SCHEMA_VERSION)),
             )
         elif str(row["meta_value"]) != str(SCHEMA_VERSION):
-            # schema 2 只新增了独立表（class_course_assignment、classroom_reservation），
-            # 没有修改旧表结构；initialize 已先执行 CREATE TABLE IF NOT EXISTS，
-            # 因此既有 schema 1 数据库可以原地安全升级。
-            if str(row["meta_value"]) == "1" and SCHEMA_VERSION == 2:
+            # schema 1/2 → 3 的 DDL 补表、teacher 迁移已在 initialize 中完成。
+            if str(row["meta_value"]) in {"1", "2"} and SCHEMA_VERSION == 3:
                 uow.execute(
                     "UPDATE schema_meta SET meta_value = $1, updated_at = CURRENT_TIMESTAMP "
                     "WHERE meta_key = $2",

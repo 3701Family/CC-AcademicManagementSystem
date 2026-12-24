@@ -75,7 +75,8 @@ class Teacher:
     person_id: int
     employee_no: str
     title: str | None
-    department: str | None
+    college_id: int | None
+    legacy_department: str | None
     hire_date: date | None
     status: str
     created_at: datetime | None

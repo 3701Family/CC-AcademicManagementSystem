@@ -43,6 +43,7 @@
 ### 2.3 账号、权限与审计
 
 - **教师档案 ≠ 教师账号**：只创建 `teacher` 档案或 `person` 不会产生登录账号；`create_account` 必须关联已有 `person_id` 并授予 `teacher` 角色（或走注册/角色申请审批）。登录后教师服务还要通过 `person_id` 找到教师档案并确认是本人教学班。
+- **教师所属院系必须是学院外键**：新调用方传 `CreateTeacherRequest.college_id`，DTO 读 `college_id`/`college_name`（`department` 只是兼容显示别名）。旧 `department` 自由文本若仍传入，只有能唯一匹配 `college_name`/`college_code` 才接受，不会写入关系字段；迁移后的旧文本保存在 `legacy_department`，未匹配的 `college_id` 为空。教师 CSV 使用 `college_code`，旧 `department` 列仅兼容回退。
 - 一个人员最多一个账号；一个账号可多角色；但 `teacher/person`、`student/person` 档案需正确关联，否则用例会报“未关联教师/学生档案”。
 - 禁用账号会使其会话失效；系统至少保留一个有效管理员。`init-db` 不会重置已有管理员口令。
 - 会话存在进程内存，重启全部失效；多进程/多实例不共享会话。不要开多个 HTTP 网关进程却期待共享登录态。
@@ -58,7 +59,7 @@
 - 内嵌 WKGDB 只停自己启动的实例；外部实例不受 `embedded_database.stop()` 控制。`init-db`/`health` CLI 结束时会停掉自启实例。
 - 冷备/恢复必须停 WKGDB；`BackupService` 是**本地数据目录冷备**，不是热备、不是 PITR、不自动备份远端 DB。恢复必须 `confirm=True` 且先通过校验。
 - 清理仅白名单过程表（`idempotency_record`、`export_task`、`registration_request`、`role_request`），有留存期/状态过滤/`dry_run`/原因/批次审计；核心成绩/选课/审计等不在其中。
-- 数据库当前是 `schema_version=2`（38 张表）。本版 1→2 只新增两张独立表，由 `initialize()` 的 `CREATE TABLE IF NOT EXISTS` 补建后把 `schema.version` 原地更新为 2；没有通用自动增量迁移框架，后续若改旧表字段仍要备份、写迁移脚本、更新 schema_meta 和测试，不能用“删库重新初始化”当作生产迁移。
+- 数据库当前是 `schema_version=3`（38 张表）。1→2 新增两张独立表；2→3 增加 `teacher.college_id` 外键、`legacy_department` 迁移旧文本并回填，由 `initialize()` 在同一事务内完成（WKGDB 的 ALTER 加列不能内联 REFERENCES，要先 `ADD COLUMN` 再 `ADD CONSTRAINT`）。没有通用自动增量迁移框架，后续若改旧表字段仍要备份、写迁移路径、更新 schema_meta 和测试，不能用“删库重新初始化”当作生产迁移。
 
 ### 2.5 CSV 与 HTTP
 
@@ -91,7 +92,9 @@
 - AI 总结：学生、教师、辅导员三角色在隔离库中完成生成并校验权限；AI 客户端用本地假 HTTP 服务覆盖请求/错误/配置脱敏。
 - 教室预约：按座位与整间申请、容量累计、管理员审核/申请人取消、教学排课优先拦截、新排课自动取消冲突预约均有集成测试。
 - 行政班课程分配：多教学班一次分配、目标班在籍在读学生自动选课、已选/已完成/已退课处理、容量不足整体回滚、学生自选课时间冲突均有集成测试。
-- 自动测试现状见 [testing.md](testing.md)：当前 127 个后端测试方法 + 35 个 HTTP 测试方法；真实 DB 集成需开关与隔离库。
+- 教师所属院系外键：新建/查询/学院筛选、旧 department 唯一匹配兼容、非法学院拒绝、CSV `college_code` 导入导出、schema 2→3 隔离库迁移及数据库外键 23503 拒绝均已验证。
+- 教室整间预约：同一时段只要已有任意 `pending/approved` 预约或教学排课即拒绝；没有占用时可整间申请，250 人教室容量测试证明不设 100 硬上限，占用座位取实际 `capacity`。
+- 自动测试现状见 [testing.md](testing.md)：当前 130 个后端测试方法 + 35 个 HTTP 测试方法；真实 DB 集成需开关与隔离库。
 
 ### 未覆盖 / 交接后建议
 

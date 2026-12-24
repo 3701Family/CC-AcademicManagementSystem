@@ -13,6 +13,7 @@ from academic_backend.interfaces.dto.data_transfer import (
     CsvImportRequest,
 )
 from academic_backend.interfaces.dto.identity import LoginRequest
+from academic_backend.interfaces.dto.organization import TeacherQueryRequest
 from academic_backend.interfaces.errors import (
     PermissionDeniedError,
     ValidationError,
@@ -125,10 +126,10 @@ class CsvTransferIntegrationTestCase(unittest.TestCase):
         )
         cls._import(
             "teachers",
-            ["employee_no", "person_id_number", "title", "department"],
+            ["employee_no", "person_id_number", "title", "college_code"],
             [
-                [f"TE1{cls.suffix}", f"IDT1-{cls.suffix}", "讲师", "计算机学院"],
-                [f"TE2{cls.suffix}", f"IDT2-{cls.suffix}", "助教", "计算机学院"],
+                [f"TE1{cls.suffix}", f"IDT1-{cls.suffix}", "讲师", f"CC{cls.suffix}"],
+                [f"TE2{cls.suffix}", f"IDT2-{cls.suffix}", "助教", f"CC{cls.suffix}"],
             ],
         )
         cls._import(
@@ -290,6 +291,20 @@ class CsvTransferIntegrationTestCase(unittest.TestCase):
         self.assertIn("password", template.columns)
         self.assertIn("password", template.content)
         self.assertEqual(template.file_name, "accounts-template.csv")
+
+    def test_teacher_csv_links_existing_college(self) -> None:
+        teachers = self.backend.admin.list_teachers(
+            self.token, TeacherQueryRequest(keyword=f"TE1{self.suffix}")
+        )
+        self.assertEqual(teachers.total, 1)
+        teacher = teachers.items[0]
+        self.assertIsNotNone(teacher.college_id)
+        self.assertEqual(teacher.college_name, f"CSV College {self.suffix}")
+        exported = self.backend.admin.export_csv(
+            self.token, CsvExportRequest(dataset="teachers")
+        )
+        self.assertIn("college_code", exported.columns)
+        self.assertIn(f"CC{self.suffix}", exported.content)
 
     def test_duplicate_skip_and_fail_modes(self) -> None:
         content = _csv_text(

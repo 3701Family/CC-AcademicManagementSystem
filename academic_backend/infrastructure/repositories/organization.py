@@ -20,6 +20,7 @@ from academic_backend.infrastructure.repositories.mapping import (
     to_bool,
     to_date,
     to_datetime,
+    to_int,
 )
 from academic_backend.interfaces.dto.common import PageRequest
 
@@ -45,7 +46,10 @@ LEFT JOIN person cp ON cp.person_id = co.person_id
 """
 
 _TEACHER_SELECT = """
-SELECT t.*, p.full_name FROM teacher t JOIN person p ON p.person_id = t.person_id
+SELECT t.*, p.full_name, c.college_code, c.college_name
+FROM teacher t
+JOIN person p ON p.person_id = t.person_id
+LEFT JOIN college c ON c.college_id = t.college_id
 """
 
 _COUNSELOR_SELECT = """
@@ -71,6 +75,15 @@ class OrganizationRepository(BaseRepository):
     def get_college_by_code(self, code: str) -> College | None:
         row = self._query_one("SELECT * FROM college WHERE college_code = $1", (code,))
         return self._college(row) if row else None
+
+    def find_colleges_by_name_or_code(self, value: str) -> list[College]:
+        rows = self._query(
+            "SELECT * FROM college "
+            "WHERE LOWER(college_name) = LOWER($1) OR LOWER(college_code) = LOWER($1) "
+            "ORDER BY college_id",
+            (value.strip(),),
+        )
+        return [self._college(row) for row in rows]
 
     def list_college_rows(
         self,
@@ -419,14 +432,14 @@ class OrganizationRepository(BaseRepository):
         person_id: int,
         employee_no: str,
         title: str | None,
-        department: str | None,
+        college_id: int | None,
         hire_date: date | None,
     ) -> int:
         return int(
             self._uow.scalar(
-                "INSERT INTO teacher (person_id, employee_no, title, department, hire_date) "
+                "INSERT INTO teacher (person_id, employee_no, title, college_id, hire_date) "
                 "VALUES ($1, $2, $3, $4, $5) RETURNING teacher_id",
-                (person_id, employee_no, title, department, hire_date),
+                (person_id, employee_no, title, college_id, hire_date),
             )
         )
 
@@ -447,6 +460,7 @@ class OrganizationRepository(BaseRepository):
         page: PageRequest,
         keyword: str | None = None,
         status: str | None = None,
+        college_id: int | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
         conditions: list[str] = []
         params: list[Any] = []
@@ -454,15 +468,22 @@ class OrganizationRepository(BaseRepository):
             params.append(f"%{keyword.strip().lower()}%")
             index = len(params)
             conditions.append(
-                f"(LOWER(t.employee_no) LIKE ${index} OR LOWER(p.full_name) LIKE ${index})"
+                f"(LOWER(t.employee_no) LIKE ${index} OR LOWER(p.full_name) LIKE ${index} "
+                f"OR LOWER(COALESCE(c.college_name, t.legacy_department, '')) LIKE ${index})"
             )
         if status:
             params.append(status)
             conditions.append(f"t.status = ${len(params)}")
+        if college_id is not None:
+            params.append(college_id)
+            conditions.append(f"t.college_id = ${len(params)}")
         where = f" WHERE {' AND '.join(conditions)}" if conditions else ""
         total = int(
             self._scalar(
-                f"SELECT COUNT(*) FROM teacher t JOIN person p ON p.person_id = t.person_id{where}",
+                "SELECT COUNT(*) FROM teacher t "
+                "JOIN person p ON p.person_id = t.person_id "
+                "LEFT JOIN college c ON c.college_id = t.college_id"
+                f"{where}",
                 tuple(params),
                 0,
             )
@@ -642,7 +663,8 @@ class OrganizationRepository(BaseRepository):
             person_id=int(row["person_id"]),
             employee_no=str(row["employee_no"]),
             title=row.get("title"),
-            department=row.get("department"),
+            college_id=to_int(row.get("college_id")),
+            legacy_department=row.get("legacy_department"),
             hire_date=to_date(row.get("hire_date")),
             status=str(row["status"]),
             created_at=to_datetime(row.get("created_at")),

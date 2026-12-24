@@ -48,6 +48,7 @@ Facade 的纪律：
 
 - 学院 `create_college/list_colleges`；专业 `create_major/list_majors`；班级 `create_class/list_classes/get_class`。
 - 学生档案 `create_student/list_students/get_student/get_student_profile`；教师 `create_teacher/list_teachers`；辅导员 `create_counselor/list_counselors`。
+- 教师所属院系：`CreateTeacherRequest.college_id` 关联 active 学院并写入真实外键 `teacher.college_id`；旧 `department` 文本仅在按 `college_name`/`college_code` 唯一匹配时兼容解析。`TeacherDTO` 返回 `college_id`、`college_name` 和兼容字段 `department`；`TeacherQueryRequest.college_id` 可筛选，关键词也匹配学院名。schema 2 旧文本迁移保存在 `legacy_department`。
 - 学籍状态 `update_student_status`；班级变更 `change_student_class`；班级归属历史 `list_student_memberships`。
 - 辅导员负责班级 `assign_counselor`、`list_counselor_assignments`。
 - 归属/负责关系通过 start_date/end_date 与唯一约束维护“当前唯一”，变更时关闭旧记录并打开新记录，保留历史。
@@ -77,7 +78,7 @@ Facade 的纪律：
 - `export_csv`：按 `dataset/content/mode` 导出 CSV；支持空模板表头；带 UTF-8 BOM，便于 Excel 打开。
 - `import_csv`：解析、查找自然键和引用、逐行调用现有 admin 用例创建新记录；支持 `skip_existing`（默认）和 `fail_existing`；返回 `created/skipped/error` 等汇总和逐行错误。
 - `import_csv_archive`（`application/admin/csv_archive_service.py`）：解包 ZIP、按数据集依赖顺序逐个调用 `import_csv`；支持大小写不敏感/单数文件别名、子目录、逐文件结果和 `data.csv.archive.import` 汇总审计。未知 CSV 文件名/重复数据集/非法路径/加密/大小超限会在导入前整包拒绝；逐行或单文件失败不撤回前面已成功的文件（非全局事务）。
-- 支持的数据集：`colleges`、`majors`、`classes`、`persons`、`accounts`、`counselors`、`teachers`、`students`、`courses`、`prerequisites`、`semesters`、`classrooms`、`offerings`、`offering_teachers`、`schedules`。
+- 支持的数据集：`colleges`、`majors`、`classes`、`persons`、`accounts`、`counselors`、`teachers`、`students`、`courses`、`prerequisites`、`semesters`、`classrooms`、`offerings`、`offering_teachers`、`schedules`。教师 CSV 的学院引用列为 `college_code`（导出同列）；旧 CSV 的 `department` 文本仍可按学院名称/编码唯一匹配作为兼容回退。
 - **边界**：CSV 只做管理员基础数据；不导入选课/成绩/评价。导入不更新已有记录；行级失败不回滚之前已成功的行（详见 [csv-import-export.md](../../csv-import-export.md)）。自然键和列说明见 [csv-template-guide.md](../../csv-template-guide.md)。
 
 ### 2.7 StudentService — `application/student/service.py`
@@ -127,7 +128,7 @@ Facade 的纪律：
 ### 2.12 AI 总结、教室预约、行政班课程分配
 
 - **`AiSummaryService`**（`application/ai/service.py`）：`summarize_student`/`summarize_teacher`/`summarize_counselor`，只向学生、教师、辅导员门面暴露（无管理员方法）。按角色显式校验 `role_codes` 与对应 `student.self/teacher.self/counselor.self` 权限，收集本人范围数据，关闭读事务后调用 `OpenAICompatibleChatClient`，再开写事务记录 `ai.summary.generate`。上下文不发送手机号/邮箱/身份证等敏感字段。配置开关 `ACADEMIC_AI_*`，详见 [special-features.md](../../special-features.md)。
-- **`ClassroomReservationService`**（`application/classroom/service.py`）：可用教室、申请、本人列表、取消、管理员列表/审核；`pending/approved` 占用座位，剩余容量与教学排课冲突在写事务中检查。`cancel_reservations_for_schedule` 由 `TeachingAdminService.create_schedule` 调用，教学任务优先自动取消冲突预约。
+- **`ClassroomReservationService`**（`application/classroom/service.py`）：可用教室、申请、本人列表、取消、管理员列表/审核；`pending/approved` 占用座位，剩余容量与教学排课冲突在写事务中检查。整间活动（`whole_room=true`）必须在申请时段没有任何 `pending/approved` 预约且无教学排课；座位占用按数据录入的实际 `classroom.capacity` 判断，不设 100 等硬性上限。`cancel_reservations_for_schedule` 由 `TeachingAdminService.create_schedule` 调用，教学任务优先自动取消冲突预约。
 - **`ClassCourseAssignmentService`**（`application/class_assignment/service.py`）：管理员按行政班一次分配多个教学班；给当前在籍在读学生自动选课，写 `enrollment`/`grade(draft)`/`enrollment_status_change`，必要时恢复 `dropped`；`(class_id, offering_id)` 唯一，已有分配不再重复选课或撤销学生退课。容量不足整笔请求回滚。强制预置不检查选课窗口/先修/个人时间冲突。
 
 ## 3. domain：实体和纯规则
@@ -148,8 +149,8 @@ Facade 的纪律：
 
 - `client.py`：`WkgDbClient` 封装 `/api/v2` HTTP，服务账号登录、会话、`health()`、`execute/script`、读事务/写事务、连接重试与超时；`DbHealth`、`DbResult`、`DbColumn` 等数据类。
 - `errors.py`：`DbHttpError`、`DbSessionExpiredError` 等协议错误。
-- `schema.py`：38 张表、索引、触发器/约束的 SQL 定义（`SCHEMA_VERSION = 2`；新增 `classroom_reservation`、`class_course_assignment`）。**修改 schema 必须同时写迁移策略和更新 `schema_meta`**，当前初始化流程是版本化建表。
-- `schema_manager.py`：`SchemaManager.initialize()` 幂等建表；既有 schema 1 数据库会补建新增独立表并把 `schema.version` 原地升级为 2。不要用业务代码直接改了运行中数据库而没有初始化逻辑。
+- `schema.py`：38 张表、索引、触发器/约束的 SQL 定义（`SCHEMA_VERSION = 3`；`teacher.college_id` 外键、`legacy_department` 旧文本、两张预约/分配表）。**修改 schema 必须同时写迁移策略和更新 `schema_meta`**，当前初始化流程是版本化建表。
+- `schema_manager.py`：`SchemaManager.initialize()` 幂等建表；既有 schema 1/2 数据库补表后把 `schema.version` 升级为 3；2→3 的教师学院迁移先重命名旧列 `department→legacy_department`，再用 `ADD COLUMN` + `ADD CONSTRAINT` 两步新增真实外键（WKGDB 不支持 ALTER 内联 REFERENCES），按学院名称/编码回填，最后创建 `ix_teacher_college`；匹配不到的旧文本保留。不要用业务代码直接改了运行中数据库而没有初始化逻辑。
 
 ### 4.2 repositories
 
