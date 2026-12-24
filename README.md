@@ -12,6 +12,7 @@
 - [Python Facade / HTTP API 参考](docs/api-reference.md)
 - [WKGDB HTTP/JSON 通讯协议 v2](docs/Communication-Protocol-v2.md)
 - [学业管理系统后端架构](docs/学业管理系统后端架构.txt)
+- [后端开发交接手册](docs/development/README.md)：接手后端所需的分层架构、模块清单、数据规则、运行运维、测试验收和交接检查清单。
 
 ## 前端
 
